@@ -1,4 +1,4 @@
-import { Users, BookOpenText, HandCoins, ShoppingCart, PiggyBank, CalendarDays, BellRing, Settings, Sparkles, IdCard, Car } from 'lucide-react'
+import { Users, BookOpenText, HandCoins, ShoppingCart, PiggyBank, CalendarDays, BellRing, Settings, Sparkles, IdCard, Car, Fuel } from 'lucide-react'
 
 import { PageHub } from '@/components/layout/PageHub'
 import { CustomersPage } from '@/routes/CustomersPage'
@@ -11,6 +11,7 @@ import { RemindersPage } from '@/routes/RemindersPage'
 import { SettingsPage } from '@/routes/SettingsPage'
 import { PersonnelPage } from '@/routes/PersonnelPage'
 import { VehiclesPage } from '@/routes/VehiclesPage'
+import { EdenredPanel } from '@/features/vehicles/EdenredPanel'
 import { AIInsightsPage } from '@/routes/AIInsightsPage'
 
 /**
@@ -62,6 +63,8 @@ export function PersonelHub() {
       tabs={[
         { key: 'personel', label: 'Personel', icon: IdCard, adminOnly: true, render: () => <PersonnelPage /> },
         { key: 'araclar', label: 'Araçlar', icon: Car, navKey: 'vehicles', render: () => <VehiclesPage /> },
+        // Edenred dökümü — tarih seçip Excel/tablo yükle, personel personel ayrılsın (kullanıcı isteği, 2026-11-30)
+        { key: 'edenred', label: 'Edenred', icon: Fuel, navKey: 'vehicles', render: () => <EdenredPanel /> },
       ]}
     />
   )

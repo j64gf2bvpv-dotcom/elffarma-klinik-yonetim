@@ -885,3 +885,14 @@ export interface CustomerRevenueTarget {
   created_at: string
   updated_at: string
 }
+
+/** Edenred dökümü (2026-11-30) — başlıklar ve satırlar olduğu gibi saklanır, personele ayırma ekranda yapılır */
+export interface EdenredStatement {
+  id: string
+  statement_date: string
+  file_name: string | null
+  headers: string[]
+  rows: (string | number)[][]
+  created_by: string | null
+  created_at: string
+}
