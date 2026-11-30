@@ -52,9 +52,12 @@ export function ExpenseEntriesPanel({
   const allChecked = entries.length > 0 && visibleSelected.length === entries.length
   const toggle = (id: string) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
 
-  async function handleBulkDelete() {
-    const list = visibleSelected
-    if (!list.length || !(await confirm(`Seçili ${list.length} ${section.label} kaydı (${money(list.reduce((s, e) => s + Number(e.amount), 0))}) silinsin mi? Bu işlem geri alınamaz.`))) return
+  async function handleBulkDelete(all = false) {
+    const list = all ? entries : visibleSelected
+    const msg = all
+      ? `${section.label} bölümündeki ${list.length} kaydın TAMAMI (${money(list.reduce((s, e) => s + Number(e.amount), 0))}) ve ekli ${section.docLabel.toLocaleLowerCase('tr-TR')} görüntüleri silinsin mi? Bu işlem geri alınamaz.`
+      : `Seçili ${list.length} ${section.label} kaydı (${money(list.reduce((s, e) => s + Number(e.amount), 0))}) silinsin mi? Bu işlem geri alınamaz.`
+    if (!list.length || !(await confirm(msg))) return
     setBulkBusy(true)
     let ok = 0
     for (const e of list) {
@@ -101,6 +104,12 @@ export function ExpenseEntriesPanel({
             triggerLabel="Excel / Dışa Aktar"
           />
           <BulkPdfDialog section={section} from={from} to={to} />
+          {/* Bölümü temizden başlatmak için (kullanıcı isteği, 2026-11-30: "akaryakıt kısmında tümünü sil olsun") */}
+          {entries.length > 0 && (
+            <Button variant="outline" className="text-destructive hover:text-destructive" disabled={bulkBusy} onClick={() => void handleBulkDelete(true)}>
+              <Trash2 /> Tümünü sil
+            </Button>
+          )}
           <ExpenseEntryDialog section={section} lastEntry={entries[0]} />
         </div>
       </div>

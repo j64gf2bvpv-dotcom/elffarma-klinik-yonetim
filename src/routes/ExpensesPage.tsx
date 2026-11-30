@@ -45,6 +45,7 @@ import { Label } from '@/components/ui/label'
 import { ExpenseForm } from '@/features/expenses/ExpenseForm'
 import { useDeleteExpense, useExpenses } from '@/features/expenses/hooks'
 import { ExportMenu } from '@/components/ExportMenu'
+import { EdenredPanel } from '@/features/vehicles/EdenredPanel'
 import { tr } from '@/i18n/tr'
 import type { Expense } from '@/types/database'
 import { Tabs, TabsContent } from '@/components/ui/tabs'
@@ -423,6 +424,13 @@ export function ExpensesPage() {
                 from={from}
                 to={to}
               />
+            )}
+            {/* Akaryakıt: Edenred dökümü kişi kişi ayrılır (kullanıcı isteği, 2026-11-30: "kişi kişi ayırıp versin program") */}
+            {section.key === 'akaryakit' && (
+              <div className="mt-6">
+                <h3 className="mb-3 text-base font-semibold">Edenred dökümü — kişi kişi</h3>
+                <EdenredPanel />
+              </div>
             )}
           </TabsContent>
         ))}

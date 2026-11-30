@@ -3,6 +3,9 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.467] - 2026-11-30
+- Gider bölümlerine (ör. Akaryakıt) "Tümünü sil" düğmesi; Akaryakıt bölümünün altında Edenred dökümü kişi kişi ayrılarak gösterilir.
+
 ## [2.17.466] - 2026-11-30
 - Personel › Edenred sekmesi: tarih seçilip Edenred dökümü Excel olarak yüklenir ya da tablo yapıştırılır; satırlar personel personel (yoksa plakadan araç kullanıcısına göre) ayrılıp alt alta, kişi toplamlarıyla gösterilir, her kişi ayrı dışa aktarılabilir.
 
