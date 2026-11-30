@@ -105,11 +105,9 @@ export function ExpenseEntriesPanel({
           />
           <BulkPdfDialog section={section} from={from} to={to} />
           {/* Bölümü temizden başlatmak için (kullanıcı isteği, 2026-11-30: "akaryakıt kısmında tümünü sil olsun") */}
-          {entries.length > 0 && (
-            <Button variant="outline" className="text-destructive hover:text-destructive" disabled={bulkBusy} onClick={() => void handleBulkDelete(true)}>
-              <Trash2 /> Tümünü sil
-            </Button>
-          )}
+          <Button variant="outline" className="text-destructive hover:text-destructive" disabled={bulkBusy || !entries.length} onClick={() => void handleBulkDelete(true)}>
+            <Trash2 /> Tümünü sil
+          </Button>
           <ExpenseEntryDialog section={section} lastEntry={entries[0]} />
         </div>
       </div>

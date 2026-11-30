@@ -3,6 +3,9 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.468] - 2026-11-30
+- Gider bölümlerindeki "Tümünü sil" düğmesi kayıt yokken de görünür (pasif).
+
 ## [2.17.467] - 2026-11-30
 - Gider bölümlerine (ör. Akaryakıt) "Tümünü sil" düğmesi; Akaryakıt bölümünün altında Edenred dökümü kişi kişi ayrılarak gösterilir.
 
