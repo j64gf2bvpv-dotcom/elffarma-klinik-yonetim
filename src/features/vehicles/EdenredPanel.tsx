@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
-import { FileSpreadsheet, FileText, IdCard, Receipt, Trash2, Upload, Printer, Users, Wallet, X } from 'lucide-react'
+import { FileSpreadsheet, FileText, IdCard, MapPin, Receipt, Trash2, Upload, Printer, Users, Wallet, X } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
@@ -566,9 +566,26 @@ function PersonCard({
                   </Button>
                 )}
                 {/* Ruhsatın yanında aracın alındığı firma (kullanıcı isteği, 2026-12-01) */}
+                {/* Firmaya tıklayınca Google'da telefon / adres, harita simgesi ile konum (kullanıcı isteği, 2026-12-01) */}
                 {vendorOf(p) && (
-                  <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground" title="Aracın alındığı firma">
-                    Firma: <b className="text-foreground">{vendorOf(p)}</b>
+                  <span className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => window.open(`https://www.google.com/search?q=${encodeURIComponent(vendorOf(p)!.replace(/^.*? — /, ''))}`, '_blank')}
+                      className="rounded-full bg-muted px-2.5 py-0.5 text-left text-xs font-medium text-muted-foreground hover:bg-primary/10 hover:text-primary"
+                      title="Google'da firmanın telefonunu ve adresini göster"
+                    >
+                      Firma: <b className="text-foreground">{vendorOf(p)}</b>
+                    </button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="size-7"
+                      title="Google Haritalar'da konumu aç"
+                      onClick={() => window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(vendorOf(p)!.replace(/^.*? — /, ''))}`, '_blank')}
+                    >
+                      <MapPin className="size-4 text-primary" />
+                    </Button>
                   </span>
                 )}
               </React.Fragment>
