@@ -1,12 +1,11 @@
 import * as React from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
-import { FileSpreadsheet, FileText, IdCard, Receipt, Trash2, Upload, Users, Wallet } from 'lucide-react'
+import { FileSpreadsheet, FileText, IdCard, Receipt, Trash2, Upload, Users, Wallet, X } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { ExportMenu } from '@/components/ExportMenu'
 import { useConfirmDialog } from '@/hooks/useConfirmDialog'
@@ -54,7 +53,12 @@ export function EdenredPanel() {
   const qc = useQueryClient()
   const { confirm, dialog } = useConfirmDialog()
   const [date, setDate] = React.useState(() => format(new Date(), 'yyyy-MM-dd'))
-  const [onlyDay, setOnlyDay] = React.useState(false)
+  // İsme, plakaya ve işlem tarihine göre filtre (kullanıcı isteği, 2026-12-01)
+  const [fName, setFName] = React.useState('')
+  const [fPlate, setFPlate] = React.useState('')
+  const [fFrom, setFFrom] = React.useState('')
+  const [fTo, setFTo] = React.useState('')
+  const filtered = !!(fName || fPlate || fFrom || fTo)
   const fileRef = React.useRef<HTMLInputElement>(null)
   const { data: vehicles = [] } = useVehicles()
   const { data: statements = [], isLoading } = useQuery({
@@ -151,16 +155,17 @@ export function EdenredPanel() {
   })
 
   // Bütün dökümlerin satırları personele göre gruplanır
-  const { groups, headers, hasDate } = React.useMemo(() => {
+  const { groups, headers, hasDate, allNames, allPlates } = React.useMemo(() => {
     const map = new Map<string, PersonGroup>()
     let headers: string[] = []
     let hasDate = false
+    const names = new Set<string>()
+    const plates = new Set<string>()
     for (const s of statements) {
       const cols = detectColumns(s.headers)
       if (!headers.length) headers = s.headers
       if (cols.date >= 0) hasDate = true
       for (const cells of s.rows) {
-        if (onlyDay && cols.date >= 0 && cellDate(cells[cols.date]) !== date) continue
         const plate = cols.plate >= 0 && String(cells[cols.plate] ?? '').trim() ? formatPlate(cells[cols.plate]) : ''
         const name =
           (cols.person >= 0 && String(cells[cols.person] ?? '').trim()) ||
@@ -168,6 +173,14 @@ export function EdenredPanel() {
           plate ||
           (cols.card >= 0 && String(cells[cols.card] ?? '').trim()) ||
           'Personel belirtilmemiş'
+        names.add(name)
+        if (plate) plates.add(plate)
+        if (fName && name !== fName) continue
+        if (fPlate && plate !== fPlate) continue
+        if ((fFrom || fTo) && cols.date >= 0) {
+          const d = cellDate(cells[cols.date])
+          if (!d || (fFrom && d < fFrom) || (fTo && d > fTo)) continue
+        }
         const key = name.toLocaleUpperCase('tr-TR')
         const g = map.get(key) ?? { name, plates: [], rows: [], total: 0 }
         if (plate && !g.plates.includes(plate)) g.plates.push(plate)
@@ -177,8 +190,29 @@ export function EdenredPanel() {
       }
     }
     const groups = [...map.values()].sort((a, b) => a.name.localeCompare(b.name, 'tr'))
-    return { groups, headers, hasDate }
-  }, [statements, plateUser, onlyDay, date])
+    const byTr = (a: string, b: string) => a.localeCompare(b, 'tr')
+    return { groups, headers, hasDate, allNames: [...names].sort(byTr), allPlates: [...plates].sort(byTr) }
+  }, [statements, plateUser, fName, fPlate, fFrom, fTo])
+
+  // Süzülen bütün satırlar tek liste — Excel / PDF / PNG çıktısı (kullanıcı isteği, 2026-12-01)
+  const exportRows = React.useMemo(() => groups.flatMap((g) => g.rows.map((r) => ({ name: g.name, cells: r.cells }))), [groups])
+  const exportCols = React.useMemo(() => {
+    const c = detectColumns(headers)
+    return [
+      { header: 'Personel', value: (r: { name: string; cells: (string | number)[] }) => r.name },
+      ...headers
+        .map((h, i) => ({ h, i }))
+        .filter((x) => x.i !== c.person)
+        .map((x) => ({
+          header: x.h,
+          value: (r: { name: string; cells: (string | number)[] }) =>
+            x.i === c.plate ? (String(r.cells[x.i] ?? '').trim() ? formatPlate(r.cells[x.i]) : '') : cellDisplay(r.cells[x.i] ?? '', x.i === c.date),
+        })),
+    ]
+  }, [headers])
+  const exportTitle = ['Edenred Akaryakıt', fName, fPlate, fFrom || fTo ? `${fFrom ? fFrom.split('-').reverse().join('.') : '…'} – ${fTo ? fTo.split('-').reverse().join('.') : '…'}` : '']
+    .filter(Boolean)
+    .join(' — ')
 
   const hasAmount = statements.some((s) => detectColumns(s.headers).amount >= 0)
   const rowCount = groups.reduce((a, g) => a + g.rows.length, 0)
@@ -189,7 +223,7 @@ export function EdenredPanel() {
     <div className="space-y-4">
       <Card className="flex-row flex-wrap items-end gap-3 p-4">
         <div className="space-y-1">
-          <label className="text-xs font-medium text-muted-foreground">Tarih</label>
+          <label className="block text-xs font-medium text-muted-foreground">Tarih</label>
           <Input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="w-44" />
         </div>
         <input
@@ -206,12 +240,6 @@ export function EdenredPanel() {
         <Button onClick={() => fileRef.current?.click()} disabled={save.isPending}>
           <Upload /> Excel'den örnek dosya yükle
         </Button>
-        {hasDate && (
-          <label className="flex h-9 items-center gap-2 text-sm">
-            <Checkbox checked={onlyDay} onCheckedChange={(v) => setOnlyDay(!!v)} />
-            Yalnız {dayLabel} tarihli işlemler
-          </label>
-        )}
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {statements.map((s) => (
             <span key={s.id} className="flex items-center gap-1 rounded-full border bg-muted/40 py-0.5 pr-1 pl-3 text-xs">
@@ -234,6 +262,67 @@ export function EdenredPanel() {
       </Card>
 
       {statements.length > 0 && (
+        <Card className="flex-row flex-wrap items-end gap-3 p-4">
+          <div className="space-y-1">
+            <label className="block text-xs font-medium text-muted-foreground">İsim</label>
+            <select value={fName} onChange={(e) => setFName(e.target.value)} className="h-9 w-56 rounded-md border bg-background px-2 text-sm">
+              <option value="">Tümü</option>
+              {allNames.map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-1">
+            <label className="block text-xs font-medium text-muted-foreground">Plaka</label>
+            <select value={fPlate} onChange={(e) => setFPlate(e.target.value)} className="h-9 w-36 rounded-md border bg-background px-2 text-sm">
+              <option value="">Tümü</option>
+              {allPlates.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
+          </div>
+          {hasDate && (
+            <>
+              <div className="space-y-1">
+                <label className="block text-xs font-medium text-muted-foreground">İşlem tarihi — başlangıç</label>
+                <Input type="date" value={fFrom} onChange={(e) => setFFrom(e.target.value)} className="w-44" />
+              </div>
+              <div className="space-y-1">
+                <label className="block text-xs font-medium text-muted-foreground">Bitiş</label>
+                <Input type="date" value={fTo} onChange={(e) => setFTo(e.target.value)} className="w-44" />
+              </div>
+            </>
+          )}
+          {filtered && (
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setFName('')
+                setFPlate('')
+                setFFrom('')
+                setFTo('')
+              }}
+            >
+              <X /> Filtreyi temizle
+            </Button>
+          )}
+          <div className="ml-auto">
+            <ExportMenu<(typeof exportRows)[number]>
+              title={exportTitle}
+              filename={`edenred-akaryakit${fName ? `-${fName}` : ''}${fPlate ? `-${fPlate.replace(/\s/g, '')}` : ''}`}
+              rows={exportRows}
+              columns={exportCols}
+              triggerLabel="Çıktı al (Excel / PDF / PNG)"
+            />
+          </div>
+        </Card>
+      )}
+
+      {statements.length > 0 && (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
           <Summary icon={Users} label="Personel" value={String(groups.length)} />
           <Summary icon={Receipt} label="İşlem" value={String(rowCount)} />
@@ -252,6 +341,8 @@ export function EdenredPanel() {
             gösterilir.
           </p>
         </Card>
+      ) : groups.length === 0 ? (
+        <Card className="items-center py-10 text-center text-sm text-muted-foreground">Filtreye uyan işlem yok</Card>
       ) : (
         groups.map((g, gi) => (
           <PersonCard
@@ -264,7 +355,7 @@ export function EdenredPanel() {
             onPlate={openLicense}
             onRuhsat={openRuhsat}
             hasRuhsat={(p) => !!plateUser.info(p)?.vehicle.registration_image_path}
-            vendorOf={(p) => plateUser.info(p)?.vehicle.vendor_company?.trim() || undefined}
+            vendorOf={(p) => plateUser.info(p)?.vehicle.vendor_company?.trim().toLocaleUpperCase('tr-TR') || undefined}
             people={people}
             onAssign={(plate, person) => assign.mutate({ plate, person })}
           />
