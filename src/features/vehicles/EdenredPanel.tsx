@@ -215,6 +215,14 @@ export function EdenredPanel() {
     const user = vehicleUserName(v)
     return (user && personOfName(user, people)?.full_name) || user || '—'
   }
+  // Dökümde işlemi olmayan araçların kişileri de boş kartla gösterilir (kullanıcı isteği, 2026-12-01: Atınç ŞENAY — Anaklıoğlu,
+  // Hikmet Vergül ER — Zeplin); isim / plaka filtresine uyar
+  const shownGroups: PersonGroup[] = [
+    ...groups,
+    ...idleVehicles
+      .map((v) => ({ name: idleName(v), plates: [formatPlate(v.plate_number)], rows: [], total: 0 }))
+      .filter((g) => (!fName || g.name === fName) && (!fPlate || g.plates[0] === fPlate)),
+  ]
   const firmStats = React.useMemo(() => {
     const m = new Map<string, string[]>()
     for (const g of groups)
@@ -395,10 +403,10 @@ export function EdenredPanel() {
             gösterilir.
           </p>
         </Card>
-      ) : groups.length === 0 ? (
+      ) : shownGroups.length === 0 ? (
         <Card className="items-center py-10 text-center text-sm text-muted-foreground">Filtreye uyan işlem yok</Card>
       ) : (
-        groups.map((g, gi) => (
+        shownGroups.map((g, gi) => (
           <PersonCard
             key={g.name}
             group={g}
@@ -785,6 +793,13 @@ function PersonCard({
             </tr>
           </thead>
           <tbody>
+            {group.rows.length === 0 && (
+              <tr>
+                <td colSpan={shown.length + 1} className="h-14! text-center text-muted-foreground">
+                  Bu dökümde işlem yok
+                </td>
+              </tr>
+            )}
             {group.rows.map((r, ri) => (
               <tr key={ri} className="hover:bg-muted/40">
                 <td className="text-center text-muted-foreground tabular-nums">{ri + 1}</td>
