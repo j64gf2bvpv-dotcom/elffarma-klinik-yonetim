@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
-import { FileSpreadsheet, FileText, Car, IdCard, Pencil, Phone, Trash2, Upload, Printer, Users, Wallet, X } from 'lucide-react'
+import { CheckCircle2, FileSpreadsheet, FileText, Car, IdCard, Pencil, Phone, Trash2, Upload, Printer, Users, Wallet, X, XCircle } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
@@ -12,7 +12,7 @@ import { printRows } from '@/lib/exportData'
 import { useAppSetting, useSaveAppSetting } from '@/features/appSettings/hooks'
 import { useConfirmDialog } from '@/hooks/useConfirmDialog'
 import { readWorkbookMatrices } from '@/features/stock/owedListImport'
-import { useVehicles } from '@/features/vehicles/hooks'
+import { useUpdateVehicle, useVehicles } from '@/features/vehicles/hooks'
 import { createVehicle, vehicleUserName, type VehicleWithRelations } from '@/features/vehicles/api'
 import { fetchPersonnelDocuments } from '@/features/personnel/api'
 import { getDocumentUrl, isPdfPath, openDocument } from '@/lib/documentAttachments'
@@ -103,6 +103,7 @@ export function EdenredPanel() {
 
   // Personel Özlük Dosyası'ndaki tam ad (araçta çoğu zaman yalnız "Duygu" yazar) — yalnız yöneticiye açık, değilse araçtaki ad
   const { data: people = [] } = usePersonnel()
+  const updateVehicleMut = useUpdateVehicle()
   const plateUser = React.useMemo(() => {
     const exact = new Map<string, PlateInfo>()
     const tail = new Map<string, PlateInfo[]>()
@@ -408,6 +409,8 @@ export function EdenredPanel() {
             onRuhsat={openRuhsat}
             hasRuhsat={(p) => !!plateUser.info(p)?.vehicle.registration_image_path}
             vendorOf={(p) => plateUser.info(p)?.vehicle.vendor_company?.trim().toLocaleUpperCase('tr-TR') || undefined}
+            vehicleOf={(p) => plateUser.info(p)?.vehicle}
+            toggleUtts={(v) => updateVehicleMut.mutate({ id: v.id, input: { has_utts: !v.has_utts } })}
             people={people}
             onAssign={(plate, person) => assign.mutate({ plate, person })}
           />
@@ -639,6 +642,8 @@ function PersonCard({
   onRuhsat,
   hasRuhsat,
   vendorOf,
+  vehicleOf,
+  toggleUtts,
   people,
   onAssign,
 }: {
@@ -652,6 +657,8 @@ function PersonCard({
   hasRuhsat: (plate: string) => boolean
   /** Aracın kiralandığı firma (Araçlar › Firma) */
   vendorOf: (plate: string) => string | undefined
+  vehicleOf: (plate: string) => VehicleWithRelations | undefined
+  toggleUtts: (v: VehicleWithRelations) => void
   people: Personnel[]
   onAssign: (plate: string, person: Personnel) => void
 }) {
@@ -728,13 +735,29 @@ function PersonCard({
           </p>
           <p className="text-xs text-muted-foreground">
             {group.rows.length} işlem
-            {[...constant].map((i) => (
-              <span key={i}>
-                {' · '}
-                {headers[i]}: <b className="font-medium text-foreground">{String(group.rows[0].cells[i])}</b>
-              </span>
-            ))}
           </p>
+          {/* Firma bilgisinin altında yalnız UTTS var / yok — tıklayınca değişir, Araçlar › UTTS ile aynı kayıt
+              (kullanıcı isteği, 2026-12-01: "sadece UTTS var ya da yok olarak işaretlensin, sonradan manuel var/yok yapabilelim") */}
+          {group.plates.map((p) => {
+            const v = vehicleOf(p)
+            if (!v) return null
+            return (
+              <button
+                key={p}
+                type="button"
+                onClick={() => toggleUtts(v)}
+                title="Tıklayınca UTTS var / yok değişir"
+                className={cn(
+                  'mt-1 mr-2 inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold',
+                  v.has_utts ? 'border-success/30 bg-success/10 text-success' : 'border-destructive/30 bg-destructive/10 text-destructive',
+                )}
+              >
+                {v.has_utts ? <CheckCircle2 className="size-3.5" /> : <XCircle className="size-3.5" />}
+                UTTS {v.has_utts ? 'var' : 'yok'}
+                {group.plates.length > 1 ? ` · ${p}` : ''}
+              </button>
+            )
+          })}
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-2">
           {hasAmount && <span className="rounded-full bg-primary/10 px-3 py-1 text-sm font-semibold text-primary tabular-nums">{money(group.total)}</span>}
