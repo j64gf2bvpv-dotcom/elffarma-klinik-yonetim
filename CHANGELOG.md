@@ -3,6 +3,9 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.492] - 2026-12-01
+- Edenred: düğme "Excel'den yükle"; yüklemeler tarihe bağlı değil, birikerek tek listede; aynı işlem ikinci kez eklenmez.
+
 ## [2.17.491] - 2026-12-01
 - Edenred: dökümde işlemi olmayan araçların kişileri de boş kartla (Atınç ŞENAY — Anaklıoğlu, Hikmet Vergül ER — Zeplin).
 

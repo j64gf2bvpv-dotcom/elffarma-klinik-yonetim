@@ -55,7 +55,6 @@ interface PersonGroup {
 export function EdenredPanel() {
   const qc = useQueryClient()
   const { confirm, dialog } = useConfirmDialog()
-  const [date, setDate] = React.useState(() => format(new Date(), 'yyyy-MM-dd'))
   // İsme, plakaya ve işlem tarihine göre filtre (kullanıcı isteği, 2026-12-01)
   const [fName, setFName] = React.useState('')
   const [fPlate, setFPlate] = React.useState('')
@@ -64,26 +63,42 @@ export function EdenredPanel() {
   const filtered = !!(fName || fPlate || fFrom || fTo)
   const fileRef = React.useRef<HTMLInputElement>(null)
   const { data: vehicles = [] } = useVehicles()
+  // Her yükleme öncekilere eklenir, hepsi tek listede (kullanıcı isteği, 2026-12-01: "her eklediğim diğerine eklensin,
+  // devamı olsun, öncekini silmesin"); aynı işlem (aynı hücreler) ikinci kez eklenmez
   const { data: statements = [], isLoading } = useQuery({
-    queryKey: ['edenred', date],
-    queryFn: () => fetchEdenredStatements(date),
+    queryKey: ['edenred'],
+    queryFn: () => fetchEdenredStatements(),
   })
 
   const save = useMutation({
     mutationFn: async ({ matrices, fileName }: { matrices: unknown[][][]; fileName: string }) => {
+      const rowKey = (cells: (string | number)[]) => JSON.stringify(cells.map((c) => String(c ?? '').trim()))
+      const seen = new Set(statements.flatMap((st) => st.rows.map(rowKey)))
       let saved = 0
+      let dup = 0
+      let found = 0
       for (const m of matrices) {
         const t = extractTable(m)
         if (!t || !t.rows.length) continue
-        await createEdenredStatement({ statement_date: date, file_name: fileName, headers: t.headers, rows: t.rows })
-        saved += t.rows.length
+        found += t.rows.length
+        const fresh = t.rows.filter((r) => {
+          const k = rowKey(r)
+          if (seen.has(k)) return false
+          seen.add(k)
+          return true
+        })
+        dup += t.rows.length - fresh.length
+        if (!fresh.length) continue
+        await createEdenredStatement({ statement_date: format(new Date(), 'yyyy-MM-dd'), file_name: fileName, headers: t.headers, rows: fresh })
+        saved += fresh.length
       }
-      return saved
+      return { saved, dup, found }
     },
-    onSuccess: (n) => {
+    onSuccess: ({ saved, dup, found }) => {
       void qc.invalidateQueries({ queryKey: ['edenred'] })
-      if (n) toast.success(`${n} satır kaydedildi`)
-      else toast.error('Tabloda satır bulunamadı')
+      if (!found) toast.error('Tabloda satır bulunamadı')
+      else if (!saved) toast.info(`Yeni işlem yok — ${dup} satırın hepsi zaten listede`)
+      else toast.success(`${saved} yeni işlem eklendi${dup ? ` · ${dup} satır zaten vardı, tekrar eklenmedi` : ''}`)
     },
     onError: (e) => toast.error(`Kaydedilemedi: ${getErrorMessage(e)}`),
   })
@@ -240,15 +255,11 @@ export function EdenredPanel() {
   }, [groups, plateUser, idleVehicles])
   const hasAmount = statements.some((s) => detectColumns(s.headers).amount >= 0)
   const grandTotal = groups.reduce((a, g) => a + g.total, 0)
-  const dayLabel = date.split('-').reverse().join('.')
+  const dayLabel = format(new Date(), 'dd.MM.yyyy')
 
   return (
     <div className="space-y-4">
       <Card className="flex-row flex-wrap items-end gap-3 p-4">
-        <div className="space-y-1">
-          <label className="block text-xs font-medium text-muted-foreground">Tarih</label>
-          <Input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="w-44" />
-        </div>
         <input
           ref={fileRef}
           type="file"
@@ -261,7 +272,7 @@ export function EdenredPanel() {
           }}
         />
         <Button onClick={() => fileRef.current?.click()} disabled={save.isPending}>
-          <Upload /> Excel'den örnek dosya yükle
+          <Upload /> Excel'den yükle
         </Button>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {statements.map((s) => (
@@ -274,7 +285,7 @@ export function EdenredPanel() {
                 className="size-6"
                 title="Bu dökümü sil"
                 onClick={async () => {
-                  if (await confirm(`${s.file_name ?? 'Yapıştırılan tablo'} (${dayLabel}) silinsin mi?`)) remove.mutate(s.id)
+                  if (await confirm(`${s.file_name ?? 'Yapıştırılan tablo'} (${s.rows.length} satır) listeden silinsin mi?`)) remove.mutate(s.id)
                 }}
               >
                 <Trash2 className="size-3 text-destructive" />
@@ -397,7 +408,7 @@ export function EdenredPanel() {
       ) : statements.length === 0 ? (
         <Card className="items-center gap-2 py-14 text-center">
           <FileSpreadsheet className="size-10 text-muted-foreground/60" />
-          <p className="font-medium">{dayLabel} için Edenred dökümü yok</p>
+          <p className="font-medium">Henüz Edenred dökümü yüklenmedi</p>
           <p className="max-w-md text-sm text-muted-foreground">
             Edenred'den aldığınız Excel dosyasını yükleyin; satırlar personel personel ayrılıp alt alta
             gösterilir.

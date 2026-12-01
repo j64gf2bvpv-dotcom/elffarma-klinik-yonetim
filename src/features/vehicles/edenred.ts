@@ -2,11 +2,11 @@ import { supabase } from '@/lib/supabaseClient'
 import { offlineDelete, offlineInsert } from '@/lib/offlineMutation'
 import type { EdenredStatement } from '@/types/database'
 
-export async function fetchEdenredStatements(date: string): Promise<EdenredStatement[]> {
+/** Bütün yüklenen dökümler (2026-12-01: yüklemeler birikir, tarihe göre ayrılmaz) */
+export async function fetchEdenredStatements(): Promise<EdenredStatement[]> {
   const { data, error } = await supabase
     .from('edenred_statements')
     .select('*')
-    .eq('statement_date', date)
     .order('created_at', { ascending: true })
   if (error) throw error
   return (data ?? []) as EdenredStatement[]
