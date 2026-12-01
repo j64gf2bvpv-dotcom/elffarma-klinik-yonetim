@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { ExportMenu } from '@/components/ExportMenu'
+import { HorizontalScroll } from '@/components/ui/table'
 import { printRows } from '@/lib/exportData'
 import { useAppSetting, useSaveAppSetting } from '@/features/appSettings/hooks'
 import { useConfirmDialog } from '@/hooks/useConfirmDialog'
@@ -427,7 +428,9 @@ export function EdenredPanel() {
       ) : shownGroups.length === 0 ? (
         <Card className="items-center py-10 text-center text-sm text-muted-foreground">Filtreye uyan işlem yok</Card>
       ) : (
-        shownGroups.map((g, gi) => (
+        <HorizontalScroll>
+          <div className="space-y-4">
+        {shownGroups.map((g, gi) => (
           <PersonCard
             key={g.name}
             group={g}
@@ -444,7 +447,9 @@ export function EdenredPanel() {
             people={people}
             onAssign={(plate, person) => assign.mutate({ plate, person })}
           />
-        ))
+        ))}
+          </div>
+        </HorizontalScroll>
       )}
 
       <LicenseDialog value={license} onClose={() => setLicense(null)} />
@@ -711,13 +716,6 @@ function PersonCard({
   // Satırlarda yalnız boşluklu plaka; kişinin adı kartın başlığında (kullanıcı isteği, 2026-12-01: "sadece plaka yazsın")
   const plateText = (v: unknown) => (String(v ?? '').trim() ? formatPlate(v) : '')
   const show = (v: string | number, i: number) => (i === cols.plate ? plateText(v) : cellDisplay(v, i === cols.date))
-  // Kısa sütunlar (plaka, tarih, yakıt tipi, fiyat, miktar, tutar) tek satır; yalnız uzun yazılı sütunlar (istasyon vb.)
-  // kelime kelime alt satıra geçer — kelime ortadan bölünmez (kullanıcı isteği, 2026-12-01: "yazılar ezik büzük olmasın")
-  const longCols = new Set(
-    headers
-      .map((_, i) => i)
-      .filter((i) => i !== cols.plate && i !== cols.date && i !== cols.amount && group.rows.some((r) => String(r.cells[i] ?? '').length > 22)),
-  )
   const nameIsPlate = group.plates.length === 1 && group.name === group.plates[0]
   // Her satırda aynı olan sütunlar (ör. Cihaz Tipi "Taşıt Tanıma Birimi (UTTS)", Yakıt Tipi "KURŞUNSUZ") tabloda tekrar
   // edilmez, başlıkta bir kez yazılır — tablo genişler, yazılar sıkışmaz (kullanıcı isteği, 2026-12-01). Dışa aktarmada hepsi var.
@@ -734,7 +732,7 @@ function PersonCard({
   return (
     <Card className="gap-0 overflow-hidden py-0 shadow-md">
       {/* Numara rozeti ismin hemen yanında sabit; uzun firma bilgisi kendi içinde alt satıra geçer (kullanıcı isteği, 2026-12-01) */}
-      <div className="flex items-start gap-3 border-b bg-gradient-to-r from-primary/12 to-transparent px-4 py-3">
+      <div className="sticky left-0 flex w-full items-start gap-3 border-b bg-gradient-to-r from-primary/12 to-transparent px-4 py-3 [contain:inline-size]">
         <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-primary text-sm font-bold text-primary-foreground">{index}</span>
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-2 font-semibold">
@@ -816,7 +814,9 @@ function PersonCard({
       </div>
       {/* Kişi başına ayrı yatay kaydırma yok — tablo genişliğe sığar, yazı alt satıra geçer; sayfada tek kaydırma çubuğu (2026-12-01) */}
       <div>
-        <table className={cn('w-full border-separate border-spacing-0 [&_th]:whitespace-nowrap', GRID)}>
+        {/* Yazılar alt satıra geçmez; tablo sığmazsa bütün kişi tablolarının ortak tek yatay kaydırma çubuğu çıkar
+            (kullanıcı isteği, 2026-12-01: "geçmesin, kaydırma çubuğu koy") */}
+        <table className={cn('w-full border-separate border-spacing-0 [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap', GRID)}>
           <thead>
             <tr>
               <th className="w-10 text-center!">#</th>
@@ -839,7 +839,7 @@ function PersonCard({
               <tr key={ri} className="hover:bg-muted/40">
                 <td className="text-center text-muted-foreground tabular-nums">{ri + 1}</td>
                 {shown.map((c) => (
-                  <td key={c.i} className={cn(longCols.has(c.i) ? 'whitespace-normal' : 'whitespace-nowrap', c.i === cols.amount && 'text-right font-semibold tabular-nums')}>
+                  <td key={c.i} className={cn(c.i === cols.amount && 'text-right font-semibold tabular-nums')}>
                     {c.i === cols.plate && String(r.cells[c.i] ?? '').trim() ? (
                       <button type="button" title="Ehliyeti aç" onClick={() => onPlate(formatPlate(r.cells[c.i]))} className="underline-offset-4 hover:text-primary hover:underline">
                         {show(r.cells[c.i] ?? '', c.i)}
