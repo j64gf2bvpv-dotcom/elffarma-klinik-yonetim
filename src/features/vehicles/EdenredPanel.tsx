@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
-import { FileSpreadsheet, FileText, Receipt, Trash2, Upload, Users, Wallet } from 'lucide-react'
+import { FileSpreadsheet, FileText, IdCard, Receipt, Trash2, Upload, Users, Wallet } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
@@ -122,8 +122,10 @@ export function EdenredPanel() {
   }, [vehicles, people])
 
   // Plakaya tıklayınca aracı kullanan kişinin ehliyeti açılır (kullanıcı isteği, 2026-12-01)
-  const [license, setLicense] = React.useState<{ plate: string; info?: PlateInfo } | null>(null)
-  const openLicense = (plate: string) => setLicense({ plate, info: plateUser.info(plate) })
+  // Plakanın yanındaki "Ruhsat" düğmesi aracın ruhsat fotoğrafını açar (kullanıcı isteği, 2026-12-01)
+  const [license, setLicense] = React.useState<DocView | null>(null)
+  const openLicense = (plate: string) => setLicense({ plate, info: plateUser.info(plate), kind: 'ehliyet' })
+  const openRuhsat = (plate: string) => setLicense({ plate, info: plateUser.info(plate), kind: 'ruhsat' })
 
   // Araçlar'da kaydı olmayan plakayı bir personele bağlar: Araçlar listesine o kişinin aracı olarak eklenir
   const assign = useMutation({
@@ -260,6 +262,8 @@ export function EdenredPanel() {
             hasAmount={hasAmount}
             dayLabel={dayLabel}
             onPlate={openLicense}
+            onRuhsat={openRuhsat}
+            hasRuhsat={(p) => !!plateUser.info(p)?.vehicle.registration_image_path}
             people={people}
             onAssign={(plate, person) => assign.mutate({ plate, person })}
           />
@@ -272,6 +276,12 @@ export function EdenredPanel() {
   )
 }
 
+interface DocView {
+  plate: string
+  info?: PlateInfo
+  kind: 'ehliyet' | 'ruhsat'
+}
+
 interface PlateInfo {
   name: string
   vehicle: VehicleWithRelations
@@ -279,12 +289,18 @@ interface PlateInfo {
 }
 
 /** Aracı kullanan kişinin ehliyeti: önce Araçlar'daki ön/arka yüz, yoksa Personel Özlük Dosyası'ndaki ehliyet evrakı */
-function LicenseDialog({ value, onClose }: { value: { plate: string; info?: PlateInfo } | null; onClose: () => void }) {
+function LicenseDialog({ value, onClose }: { value: DocView | null; onClose: () => void }) {
   const info = value?.info
+  const ruhsat = value?.kind === 'ruhsat'
+  const docName = ruhsat ? 'Ruhsat' : 'Ehliyet'
   const { data: urls, isLoading } = useQuery({
-    queryKey: ['edenred_license', info?.vehicle.id, info?.person?.id],
+    queryKey: ['edenred_doc', value?.kind, info?.vehicle.id, info?.person?.id],
     enabled: !!info,
     queryFn: async () => {
+      if (ruhsat) {
+        const p = info!.vehicle.registration_image_path
+        return p ? [{ path: p, url: await getDocumentUrl(p) }] : []
+      }
       let paths = [info!.vehicle.license_front_path, info!.vehicle.license_back_path].filter((p): p is string => !!p)
       if (!paths.length && info!.person) {
         const docs = await fetchPersonnelDocuments(info!.person.id)
@@ -298,33 +314,35 @@ function LicenseDialog({ value, onClose }: { value: { plate: string; info?: Plat
       <DialogContent className="sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle>
-            Ehliyet — {info?.name ?? 'Araç kaydı bulunamadı'} · {value?.plate}
+            {docName} — {info?.name ?? 'Araç kaydı bulunamadı'} · {value?.plate}
           </DialogTitle>
           <DialogDescription>
-            {info ? `${info.vehicle.brand_model}${info.person?.license_class ? ` · Ehliyet sınıfı ${info.person.license_class}` : ''}` : "Bu plaka Araçlar'da kayıtlı değil; kartın başlığındaki \"Kişiye ata\" ile bağlayın."}
+            {info ? `${info.vehicle.brand_model}${!ruhsat && info.person?.license_class ? ` · Ehliyet sınıfı ${info.person.license_class}` : ''}` : "Bu plaka Araçlar'da kayıtlı değil; kartın başlığındaki \"Kişiye ata\" ile bağlayın."}
           </DialogDescription>
         </DialogHeader>
         {info &&
           (isLoading ? (
             <p className="py-10 text-center text-sm text-muted-foreground">Yükleniyor…</p>
           ) : !urls?.length ? (
-            <p className="py-10 text-center text-sm text-muted-foreground">Bu kişinin ehliyet fotoğrafı yüklenmemiş (Araçlar › Ehliyet sütunundan eklenebilir).</p>
+            <p className="py-10 text-center text-sm text-muted-foreground">
+              {ruhsat ? "Bu aracın ruhsat fotoğrafı yüklenmemiş (Araçlar › Ruhsat Tara ile eklenebilir)." : 'Bu kişinin ehliyet fotoğrafı yüklenmemiş (Araçlar › Ehliyet sütunundan eklenebilir).'}
+            </p>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className={cn('grid gap-3', urls.length > 1 && 'sm:grid-cols-2')}>
               {urls.map((u, i) =>
                 isPdfPath(u.path) ? (
-                  <Button key={u.path} variant="outline" className="h-40" onClick={() => void openDocument(u.path, `Ehliyet ${info.name}`)}>
-                    <FileText /> Ehliyet PDF'ini aç
+                  <Button key={u.path} variant="outline" className="h-40" onClick={() => void openDocument(u.path, `${docName} ${info.name}`)}>
+                    <FileText /> {docName} PDF'ini aç
                   </Button>
                 ) : (
                   <button
                     key={u.path}
                     type="button"
                     title="Büyük aç"
-                    onClick={() => void openDocument(u.path, `Ehliyet ${info.name} ${i + 1}`)}
+                    onClick={() => void openDocument(u.path, `${docName} ${info.name} ${i + 1}`)}
                     className="overflow-hidden rounded-lg border bg-muted/40"
                   >
-                    <img src={u.url} alt={`Ehliyet ${i === 0 ? 'ön' : 'arka'} yüz`} className="max-h-[65vh] w-full object-contain" />
+                    <img src={u.url} alt={ruhsat ? 'Ruhsat' : `Ehliyet ${i === 0 ? 'ön' : 'arka'} yüz`} className="max-h-[70vh] w-full object-contain" />
                   </button>
                 ),
               )}
@@ -356,6 +374,8 @@ function PersonCard({
   hasAmount,
   dayLabel,
   onPlate,
+  onRuhsat,
+  hasRuhsat,
   people,
   onAssign,
 }: {
@@ -365,6 +385,8 @@ function PersonCard({
   hasAmount: boolean
   dayLabel: string
   onPlate: (plate: string) => void
+  onRuhsat: (plate: string) => void
+  hasRuhsat: (plate: string) => boolean
   people: Personnel[]
   onAssign: (plate: string, person: Personnel) => void
 }) {
@@ -399,15 +421,21 @@ function PersonCard({
           <p className="flex flex-wrap items-center gap-2 font-semibold">
             {nameIsPlate ? <span className="text-muted-foreground">Araç kaydı bulunamadı</span> : group.name}
             {group.plates.map((p) => (
-              <button
-                key={p}
-                type="button"
-                title="Ehliyeti aç"
-                onClick={() => onPlate(p)}
-                className="rounded-md border border-foreground/20 bg-background px-2 py-0.5 font-mono text-sm tracking-wider hover:border-primary hover:text-primary"
-              >
-                {p}
-              </button>
+              <React.Fragment key={p}>
+                <button
+                  type="button"
+                  title="Ehliyeti aç"
+                  onClick={() => onPlate(p)}
+                  className="rounded-md border border-foreground/20 bg-background px-2 py-0.5 font-mono text-sm tracking-wider hover:border-primary hover:text-primary"
+                >
+                  {p}
+                </button>
+                {hasRuhsat(p) && (
+                  <Button variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs font-medium" title="Aracın ruhsatını aç" onClick={() => onRuhsat(p)}>
+                    <IdCard className="size-3.5" /> Ruhsat
+                  </Button>
+                )}
+              </React.Fragment>
             ))}
             {nameIsPlate && people.length > 0 && (
               <select
