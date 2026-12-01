@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
-import { FileSpreadsheet, Receipt, Trash2, Upload, Users, Wallet } from 'lucide-react'
+import { FileSpreadsheet, FileText, Receipt, Trash2, Upload, Users, Wallet } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
@@ -12,7 +12,10 @@ import { ExportMenu } from '@/components/ExportMenu'
 import { useConfirmDialog } from '@/hooks/useConfirmDialog'
 import { readWorkbookMatrices } from '@/features/stock/owedListImport'
 import { useVehicles } from '@/features/vehicles/hooks'
-import { vehicleUserName } from '@/features/vehicles/api'
+import { createVehicle, vehicleUserName, type VehicleWithRelations } from '@/features/vehicles/api'
+import { fetchPersonnelDocuments } from '@/features/personnel/api'
+import { getDocumentUrl, isPdfPath, openDocument } from '@/lib/documentAttachments'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { usePersonnel } from '@/features/personnel/hooks'
 import { personOfName } from '@/features/personnel/vehicleLink'
 import {
@@ -26,7 +29,7 @@ import {
   formatPlate,
   trNumber,
 } from '@/features/vehicles/edenred'
-import type { EdenredStatement } from '@/types/database'
+import type { EdenredStatement, Personnel } from '@/types/database'
 import { cn, getErrorMessage } from '@/lib/utils'
 
 const money = (n: number) => n.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₺'
@@ -95,28 +98,55 @@ export function EdenredPanel() {
   // Personel Özlük Dosyası'ndaki tam ad (araçta çoğu zaman yalnız "Duygu" yazar) — yalnız yöneticiye açık, değilse araçtaki ad
   const { data: people = [] } = usePersonnel()
   const plateUser = React.useMemo(() => {
-    const exact = new Map<string, string>()
-    const tail = new Map<string, string[]>()
+    const exact = new Map<string, PlateInfo>()
+    const tail = new Map<string, PlateInfo[]>()
     for (const v of vehicles) {
       if (!v.plate_number) continue
       const user = vehicleUserName(v)
-      const name = (user && personOfName(user, people)?.full_name) || user || formatPlate(v.plate_number)
+      const person = user ? personOfName(user, people) : undefined
+      const info: PlateInfo = { name: person?.full_name || user || formatPlate(v.plate_number), vehicle: v, person }
       const k = plateKey(v.plate_number)
-      exact.set(k, name)
+      exact.set(k, info)
       // İl kodu farklı yazılmışsa ("06 EYN 355" ↔ "34 EYN 355") harf + rakam kısmı tek araçla eşleşiyorsa o
       const t = k.replace(/^\d{2}/, '')
-      tail.set(t, [...(tail.get(t) ?? []), name])
+      tail.set(t, [...(tail.get(t) ?? []), info])
     }
-    return {
-      get: (plate: string) => {
-        const k = plateKey(plate)
-        const hit = exact.get(k)
-        if (hit) return hit
-        const t = tail.get(k.replace(/^\d{2}/, ''))
-        return t && t.length === 1 ? t[0] : undefined
-      },
+    const info = (plate: string): PlateInfo | undefined => {
+      const k = plateKey(plate)
+      const hit = exact.get(k)
+      if (hit) return hit
+      const t = tail.get(k.replace(/^\d{2}/, ''))
+      return t && t.length === 1 ? t[0] : undefined
     }
+    return { info, get: (plate: string) => info(plate)?.name }
   }, [vehicles, people])
+
+  // Plakaya tıklayınca aracı kullanan kişinin ehliyeti açılır (kullanıcı isteği, 2026-12-01)
+  const [license, setLicense] = React.useState<{ plate: string; info?: PlateInfo } | null>(null)
+  const openLicense = (plate: string) => setLicense({ plate, info: plateUser.info(plate) })
+
+  // Araçlar'da kaydı olmayan plakayı bir personele bağlar: Araçlar listesine o kişinin aracı olarak eklenir
+  const assign = useMutation({
+    mutationFn: ({ plate, person }: { plate: string; person: Personnel }) =>
+      createVehicle({
+        brand_model: 'Model girilmedi',
+        year: null,
+        plate_number: formatPlate(plate),
+        registration_info: null,
+        vendor_company: null,
+        sales_rep_id: null,
+        driver_name: person.full_name,
+        monthly_rental_price: null,
+        maintenance_date: null,
+        has_utts: true,
+        notes: 'Edenred dökümünden eklendi',
+      }),
+    onSuccess: (_d, { plate, person }) => {
+      void qc.invalidateQueries({ queryKey: ['vehicles'] })
+      toast.success(`${formatPlate(plate)} → ${person.full_name} (Araçlar'a eklendi)`)
+    },
+    onError: (e) => toast.error(`Eklenemedi: ${getErrorMessage(e)}`),
+  })
 
   // Bütün dökümlerin satırları personele göre gruplanır
   const { groups, headers, hasDate } = React.useMemo(() => {
@@ -222,12 +252,86 @@ export function EdenredPanel() {
         </Card>
       ) : (
         groups.map((g, gi) => (
-          <PersonCard key={g.name} group={g} index={gi + 1} headers={headers} hasAmount={hasAmount} dayLabel={dayLabel} />
+          <PersonCard
+            key={g.name}
+            group={g}
+            index={gi + 1}
+            headers={headers}
+            hasAmount={hasAmount}
+            dayLabel={dayLabel}
+            onPlate={openLicense}
+            people={people}
+            onAssign={(plate, person) => assign.mutate({ plate, person })}
+          />
         ))
       )}
 
+      <LicenseDialog value={license} onClose={() => setLicense(null)} />
       {dialog}
     </div>
+  )
+}
+
+interface PlateInfo {
+  name: string
+  vehicle: VehicleWithRelations
+  person?: Personnel
+}
+
+/** Aracı kullanan kişinin ehliyeti: önce Araçlar'daki ön/arka yüz, yoksa Personel Özlük Dosyası'ndaki ehliyet evrakı */
+function LicenseDialog({ value, onClose }: { value: { plate: string; info?: PlateInfo } | null; onClose: () => void }) {
+  const info = value?.info
+  const { data: urls, isLoading } = useQuery({
+    queryKey: ['edenred_license', info?.vehicle.id, info?.person?.id],
+    enabled: !!info,
+    queryFn: async () => {
+      let paths = [info!.vehicle.license_front_path, info!.vehicle.license_back_path].filter((p): p is string => !!p)
+      if (!paths.length && info!.person) {
+        const docs = await fetchPersonnelDocuments(info!.person.id)
+        paths = docs.filter((d) => d.doc_type === 'ehliyet').flatMap((d) => d.attachment_paths)
+      }
+      return Promise.all(paths.map(async (path) => ({ path, url: await getDocumentUrl(path) })))
+    },
+  })
+  return (
+    <Dialog open={!!value} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-4xl">
+        <DialogHeader>
+          <DialogTitle>
+            Ehliyet — {info?.name ?? 'Araç kaydı bulunamadı'} · {value?.plate}
+          </DialogTitle>
+          <DialogDescription>
+            {info ? `${info.vehicle.brand_model}${info.person?.license_class ? ` · Ehliyet sınıfı ${info.person.license_class}` : ''}` : "Bu plaka Araçlar'da kayıtlı değil; kartın başlığındaki \"Kişiye ata\" ile bağlayın."}
+          </DialogDescription>
+        </DialogHeader>
+        {info &&
+          (isLoading ? (
+            <p className="py-10 text-center text-sm text-muted-foreground">Yükleniyor…</p>
+          ) : !urls?.length ? (
+            <p className="py-10 text-center text-sm text-muted-foreground">Bu kişinin ehliyet fotoğrafı yüklenmemiş (Araçlar › Ehliyet sütunundan eklenebilir).</p>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {urls.map((u, i) =>
+                isPdfPath(u.path) ? (
+                  <Button key={u.path} variant="outline" className="h-40" onClick={() => void openDocument(u.path, `Ehliyet ${info.name}`)}>
+                    <FileText /> Ehliyet PDF'ini aç
+                  </Button>
+                ) : (
+                  <button
+                    key={u.path}
+                    type="button"
+                    title="Büyük aç"
+                    onClick={() => void openDocument(u.path, `Ehliyet ${info.name} ${i + 1}`)}
+                    className="overflow-hidden rounded-lg border bg-muted/40"
+                  >
+                    <img src={u.url} alt={`Ehliyet ${i === 0 ? 'ön' : 'arka'} yüz`} className="max-h-[65vh] w-full object-contain" />
+                  </button>
+                ),
+              )}
+            </div>
+          ))}
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -251,12 +355,18 @@ function PersonCard({
   headers,
   hasAmount,
   dayLabel,
+  onPlate,
+  people,
+  onAssign,
 }: {
   group: PersonGroup
   index: number
   headers: string[]
   hasAmount: boolean
   dayLabel: string
+  onPlate: (plate: string) => void
+  people: Personnel[]
+  onAssign: (plate: string, person: Personnel) => void
 }) {
   // Personel sütunu başlıkta zaten yazıyor, tabloda tekrarlanmaz
   const cols = detectColumns(headers)
@@ -289,10 +399,33 @@ function PersonCard({
           <p className="flex flex-wrap items-center gap-2 font-semibold">
             {nameIsPlate ? <span className="text-muted-foreground">Araç kaydı bulunamadı</span> : group.name}
             {group.plates.map((p) => (
-              <span key={p} className="rounded-md border border-foreground/20 bg-background px-2 py-0.5 font-mono text-sm tracking-wider">
+              <button
+                key={p}
+                type="button"
+                title="Ehliyeti aç"
+                onClick={() => onPlate(p)}
+                className="rounded-md border border-foreground/20 bg-background px-2 py-0.5 font-mono text-sm tracking-wider hover:border-primary hover:text-primary"
+              >
                 {p}
-              </span>
+              </button>
             ))}
+            {nameIsPlate && people.length > 0 && (
+              <select
+                className="h-8 rounded-md border bg-background px-2 text-sm font-normal"
+                value=""
+                onChange={(e) => {
+                  const person = people.find((x) => x.id === e.target.value)
+                  if (person) onAssign(group.plates[0], person)
+                }}
+              >
+                <option value="">Kişiye ata…</option>
+                {people.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.full_name}
+                  </option>
+                ))}
+              </select>
+            )}
           </p>
           <p className="text-xs text-muted-foreground">
             {group.rows.length} işlem
@@ -334,7 +467,13 @@ function PersonCard({
                 <td className="text-center text-muted-foreground tabular-nums">{ri + 1}</td>
                 {shown.map((c) => (
                   <td key={c.i} className={cn(longCols.has(c.i) ? 'whitespace-normal' : 'whitespace-nowrap', c.i === cols.amount && 'text-right font-semibold tabular-nums')}>
-                    {show(r.cells[c.i] ?? '', c.i)}
+                    {c.i === cols.plate && String(r.cells[c.i] ?? '').trim() ? (
+                      <button type="button" title="Ehliyeti aç" onClick={() => onPlate(formatPlate(r.cells[c.i]))} className="underline-offset-4 hover:text-primary hover:underline">
+                        {show(r.cells[c.i] ?? '', c.i)}
+                      </button>
+                    ) : (
+                      show(r.cells[c.i] ?? '', c.i)
+                    )}
                   </td>
                 ))}
               </tr>
