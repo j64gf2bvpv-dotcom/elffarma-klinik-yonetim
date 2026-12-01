@@ -19,6 +19,7 @@ import { getDocumentUrl, isPdfPath, openDocument } from '@/lib/documentAttachmen
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { usePersonnel } from '@/features/personnel/hooks'
 import { personOfName } from '@/features/personnel/vehicleLink'
+import { PersonPhoto } from '@/features/personnel/PersonPhoto'
 import {
   cellDate,
   cellDisplay,
@@ -686,6 +687,7 @@ function PersonCard({
   )
   const shown = headers.map((h, i) => ({ h, i })).filter((c) => c.i !== cols.person && !constant.has(c.i))
   const personExport = buildExport([group], headers, false)
+  const personPhoto = people.find((x) => x.full_name === group.name)
   return (
     <Card className="gap-0 overflow-hidden py-0 shadow-md">
       {/* Numara rozeti ismin hemen yanında sabit; uzun firma bilgisi kendi içinde alt satıra geçer (kullanıcı isteği, 2026-12-01) */}
@@ -693,6 +695,8 @@ function PersonCard({
         <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-primary text-sm font-bold text-primary-foreground">{index}</span>
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-2 font-semibold">
+            {/* Personel Özlük Dosyası'ndaki fotoğraf (kullanıcı isteği, 2026-12-01) */}
+            {!nameIsPlate && personPhoto && <PersonPhoto path={personPhoto.photo_path} className="size-10 rounded-full shadow-sm ring-2 ring-background" />}
             {nameIsPlate ? <span className="text-muted-foreground">Araç kaydı bulunamadı</span> : group.name}
             {group.plates.map((p) => (
               <React.Fragment key={p}>

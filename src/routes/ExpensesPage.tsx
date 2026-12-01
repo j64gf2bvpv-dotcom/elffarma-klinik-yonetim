@@ -421,6 +421,14 @@ export function ExpensesPage() {
         </TabsContent>
         {EXPENSE_ENTRY_SECTIONS.map((section) => (
           <TabsContent key={section.key} value={section.key}>
+            {/* Akaryakıt: önce Edenred dökümü (kişi kişi), elle "Akaryakıt Ekle" kayıtları en altta (kullanıcı istekleri, 2026-11-30 / 2026-12-01) */}
+            {section.key === 'akaryakit' && (
+              <div className="mb-6">
+                <h3 className="mb-3 text-base font-semibold">Edenred dökümü — kişi kişi</h3>
+                <EdenredPanel />
+              </div>
+            )}
+            {section.key === 'akaryakit' && <h3 className="mb-3 text-base font-semibold">Elle girilen akaryakıt kayıtları</h3>}
             {BILL_CATEGORY_OF[section.key] ? (
               <BillSectionView
                 billCategory={BILL_CATEGORY_OF[section.key]!}
@@ -443,13 +451,6 @@ export function ExpensesPage() {
                 from={from}
                 to={to}
               />
-            )}
-            {/* Akaryakıt: Edenred dökümü kişi kişi ayrılır (kullanıcı isteği, 2026-11-30: "kişi kişi ayırıp versin program") */}
-            {section.key === 'akaryakit' && (
-              <div className="mt-6">
-                <h3 className="mb-3 text-base font-semibold">Edenred dökümü — kişi kişi</h3>
-                <EdenredPanel />
-              </div>
             )}
           </TabsContent>
         ))}
