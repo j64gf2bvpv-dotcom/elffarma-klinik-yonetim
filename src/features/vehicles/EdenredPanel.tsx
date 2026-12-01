@@ -196,7 +196,7 @@ export function EdenredPanel() {
   }, [statements, plateUser, fName, fPlate, fFrom, fTo])
 
   // Süzülen bütün satırlar tek liste — Excel / PDF / PNG çıktısı (kullanıcı isteği, 2026-12-01)
-  // Her kişinin altında aldığı toplam benzin (litre + tutar), en sonda genel toplam (kullanıcı isteği, 2026-12-01)
+  // Her kişinin altında toplam tutar, en sonda genel toplam (2026-12-01; litre yazılmaz — kullanıcı isteği)
   const { rows: exportRows, columns: exportCols } = React.useMemo(() => buildExport(groups, headers, true), [groups, headers])
   const exportTitle = ['Edenred Akaryakıt', fName, fPlate, fFrom || fTo ? `${fFrom ? fFrom.split('-').reverse().join('.') : '…'} – ${fTo ? fTo.split('-').reverse().join('.') : '…'}` : '']
     .filter(Boolean)
@@ -363,39 +363,27 @@ export function EdenredPanel() {
 interface ExRow {
   name: string
   cells?: (string | number)[]
-  total?: { label: string; qty: number; amount: number; count: number }
-}
-
-const litre = (n: number) => n.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' L'
-
-/** Kişinin aldığı toplam yakıt (litre) — "Miktar" sütunundan */
-function groupQty(g: PersonGroup, headers: string[]): number {
-  const c = detectColumns(headers)
-  return c.qty >= 0 ? g.rows.reduce((a, r) => a + (trNumber(r.cells[c.qty]) ?? 0), 0) : 0
+  total?: { label: string; amount: number; count: number }
 }
 
 /**
- * Dışa aktarma satırları: kişinin işlemleri, altında "TOPLAM" satırı (toplam litre + tutar); birden fazla kişi varsa
+ * Dışa aktarma satırları: kişinin işlemleri, altında "TOPLAM" satırı (işlem sayısı + tutar); birden fazla kişi varsa
  * en sonda "GENEL TOPLAM".
  */
 function buildExport(groups: PersonGroup[], headers: string[], withPerson: boolean) {
   const c = detectColumns(headers)
   const rows: ExRow[] = []
-  let gq = 0
   let ga = 0
   let gc = 0
   for (const g of groups) {
     for (const r of g.rows) rows.push({ name: g.name, cells: r.cells })
-    const qty = groupQty(g, headers)
-    rows.push({ name: g.name, total: { label: `TOPLAM — ${g.name}`, qty, amount: g.total, count: g.rows.length } })
-    gq += qty
+    rows.push({ name: g.name, total: { label: `TOPLAM — ${g.name}`, amount: g.total, count: g.rows.length } })
     ga += g.total
     gc += g.rows.length
   }
-  if (groups.length > 1) rows.push({ name: '', total: { label: 'GENEL TOPLAM', qty: gq, amount: ga, count: gc } })
+  if (groups.length > 1) rows.push({ name: '', total: { label: 'GENEL TOPLAM', amount: ga, count: gc } })
   const cell = (r: ExRow, i: number): string | number => {
     if (r.total) {
-      if (i === c.qty) return litre(r.total.qty)
       if (i === c.amount) return money(r.total.amount)
       if (i === (c.plate >= 0 ? c.plate : -1) && !withPerson) return r.total.label
       if (i === c.date) return `${r.total.count} işlem`
@@ -614,14 +602,9 @@ function PersonCard({
           </p>
         </div>
         <div className="ml-auto flex items-center gap-2">
-          {cols.qty >= 0 && (
-            <span className="rounded-full bg-muted px-3 py-1 text-sm font-semibold tabular-nums" title="Toplam alınan yakıt">
-              {litre(groupQty(group, headers))}
-            </span>
-          )}
           {hasAmount && <span className="rounded-full bg-primary/10 px-3 py-1 text-sm font-semibold text-primary tabular-nums">{money(group.total)}</span>}
           <ExportMenu<ExRow>
-            title={`Edenred — ${group.name}${group.plates.length ? ` (${group.plates.join(', ')})` : ''} — Toplam ${litre(groupQty(group, headers))} · ${money(group.total)}`}
+            title={`Edenred — ${group.name}${group.plates.length ? ` (${group.plates.join(', ')})` : ''} — Toplam ${money(group.total)}`}
             filename={`edenred-${group.name}-${dayLabel}`}
             rows={personExport.rows}
             triggerSize="sm"
