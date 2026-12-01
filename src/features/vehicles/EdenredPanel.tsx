@@ -1,15 +1,13 @@
 import * as React from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
-import { ClipboardPaste, FileSpreadsheet, Receipt, Trash2, Upload, Users, Wallet } from 'lucide-react'
+import { FileSpreadsheet, Receipt, Trash2, Upload, Users, Wallet } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
 import { ExportMenu } from '@/components/ExportMenu'
 import { useConfirmDialog } from '@/hooks/useConfirmDialog'
 import { readWorkbookMatrices } from '@/features/stock/owedListImport'
@@ -23,7 +21,6 @@ import {
   detectColumns,
   extractTable,
   fetchEdenredStatements,
-  pastedMatrix,
   trNumber,
 } from '@/features/vehicles/edenred'
 import type { EdenredStatement } from '@/types/database'
@@ -45,15 +42,13 @@ interface PersonGroup {
 
 /**
  * Araçlar › Edenred (kullanıcı isteği, 2026-11-30): tarih seçilir, o güne ait Edenred dökümü Excel olarak yüklenir ya da
- * tablo olarak yapıştırılır; satırlar personel personel ayrılıp alt alta ayrı tablolar hâlinde gösterilir.
+ * yüklenir; (tablo yapıştırma kaldırıldı, 2026-12-01: "excelden örnek dosya yükle olsun") satırlar personel personel ayrılıp alt alta ayrı tablolar hâlinde gösterilir.
  */
 export function EdenredPanel() {
   const qc = useQueryClient()
   const { confirm, dialog } = useConfirmDialog()
   const [date, setDate] = React.useState(() => format(new Date(), 'yyyy-MM-dd'))
   const [onlyDay, setOnlyDay] = React.useState(false)
-  const [pasteOpen, setPasteOpen] = React.useState(false)
-  const [pasted, setPasted] = React.useState('')
   const fileRef = React.useRef<HTMLInputElement>(null)
   const { data: vehicles = [] } = useVehicles()
   const { data: statements = [], isLoading } = useQuery({
@@ -154,10 +149,7 @@ export function EdenredPanel() {
           }}
         />
         <Button onClick={() => fileRef.current?.click()} disabled={save.isPending}>
-          <Upload /> Excel yükle
-        </Button>
-        <Button variant="outline" onClick={() => setPasteOpen(true)} disabled={save.isPending}>
-          <ClipboardPaste /> Tablo yapıştır
+          <Upload /> Excel'den örnek dosya yükle
         </Button>
         {hasDate && (
           <label className="flex h-9 items-center gap-2 text-sm">
@@ -201,7 +193,7 @@ export function EdenredPanel() {
           <FileSpreadsheet className="size-10 text-muted-foreground/60" />
           <p className="font-medium">{dayLabel} için Edenred dökümü yok</p>
           <p className="max-w-md text-sm text-muted-foreground">
-            Edenred'den aldığınız Excel'i yükleyin ya da tabloyu kopyalayıp yapıştırın; satırlar personel personel ayrılıp alt alta
+            Edenred'den aldığınız Excel dosyasını yükleyin; satırlar personel personel ayrılıp alt alta
             gösterilir.
           </p>
         </Card>
@@ -209,36 +201,6 @@ export function EdenredPanel() {
         groups.map((g, gi) => <PersonCard key={g.name} group={g} index={gi + 1} headers={headers} hasAmount={hasAmount} dayLabel={dayLabel} />)
       )}
 
-      <Dialog open={pasteOpen} onOpenChange={setPasteOpen}>
-        <DialogContent className="sm:max-w-3xl">
-          <DialogHeader>
-            <DialogTitle>Tablo yapıştır — {dayLabel}</DialogTitle>
-            <DialogDescription>Excel'de ya da Edenred ekranında tabloyu başlıklarıyla birlikte seçip kopyalayın, buraya yapıştırın.</DialogDescription>
-          </DialogHeader>
-          <Textarea value={pasted} onChange={(e) => setPasted(e.target.value)} rows={14} className="font-mono text-xs" placeholder="Ad Soyad	Plaka	Tarih	Tutar…" />
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setPasteOpen(false)}>
-              Vazgeç
-            </Button>
-            <Button
-              disabled={!pasted.trim() || save.isPending}
-              onClick={() =>
-                save.mutate(
-                  { matrices: [pastedMatrix(pasted)], fileName: 'Yapıştırılan tablo' },
-                  {
-                    onSuccess: () => {
-                      setPasted('')
-                      setPasteOpen(false)
-                    },
-                  },
-                )
-              }
-            >
-              Kaydet
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
       {dialog}
     </div>
   )

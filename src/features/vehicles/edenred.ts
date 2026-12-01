@@ -67,13 +67,6 @@ export function extractTable(matrix: unknown[][]): { headers: string[]; rows: (s
   return { headers, rows: out }
 }
 
-/** Yapıştırılan metin (Excel'den kopyalanan sekmeli tablo ya da ; / , ile ayrılmış) → hücre matrisi */
-export function pastedMatrix(textValue: string): unknown[][] {
-  const lines = textValue.replace(/\r/g, '').split('\n').filter((l) => l.trim())
-  const sep = lines.some((l) => l.includes('\t')) ? '\t' : lines.some((l) => l.includes(';')) ? ';' : /\s{2,}/
-  return lines.map((l) => l.split(sep).map((c) => c.trim()))
-}
-
 export interface EdenredColumns {
   person: number
   plate: number
