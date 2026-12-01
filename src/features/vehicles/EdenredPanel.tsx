@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
-import { CheckCircle2, FileSpreadsheet, FileText, Car, IdCard, Pencil, Phone, Trash2, Upload, Printer, Users, Wallet, X, XCircle } from 'lucide-react'
+import { Archive, CheckCircle2, FileSpreadsheet, FileText, Car, IdCard, Pencil, Phone, Trash2, Upload, Printer, Users, Wallet, X, XCircle } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
@@ -103,6 +103,10 @@ export function EdenredPanel() {
     onError: (e) => toast.error(`Kaydedilemedi: ${getErrorMessage(e)}`),
   })
 
+  const [archiveOpen, setArchiveOpen] = React.useState(false)
+  const askDelete = async (st: EdenredStatement) => {
+    if (await confirm(`${st.file_name ?? 'Yüklenen tablo'} (${st.rows.length} satır) ve işlemleri listeden silinsin mi?`)) remove.mutate(st.id)
+  }
   const remove = useMutation({
     mutationFn: (id: string) => deleteEdenredStatement(id),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['edenred'] }),
@@ -274,25 +278,31 @@ export function EdenredPanel() {
         <Button onClick={() => fileRef.current?.click()} disabled={save.isPending}>
           <Upload /> Excel'den yükle
         </Button>
+        {/* Burada yalnız en son yüklenen Excel; öncekiler "Arşiv"de saklanır (kullanıcı isteği, 2026-12-01) */}
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          {statements.map((s) => (
-            <span key={s.id} className="flex items-center gap-1 rounded-full border bg-muted/40 py-0.5 pr-1 pl-3 text-xs">
-              <FileSpreadsheet className="size-3.5 text-success" />
-              {s.file_name ?? 'Yapıştırılan tablo'} · {s.rows.length} satır
-              <Button
-                variant="ghost"
-                size="icon"
-                className="size-6"
-                title="Bu dökümü sil"
-                onClick={async () => {
-                  if (await confirm(`${s.file_name ?? 'Yapıştırılan tablo'} (${s.rows.length} satır) listeden silinsin mi?`)) remove.mutate(s.id)
-                }}
-              >
-                <Trash2 className="size-3 text-destructive" />
-              </Button>
-            </span>
-          ))}
+          {statements.length > 0 && <FileChip st={statements[statements.length - 1]} onDelete={askDelete} latest />}
+          {statements.length > 1 && (
+            <Button variant="outline" size="sm" onClick={() => setArchiveOpen(true)}>
+              <Archive /> Arşiv ({statements.length - 1})
+            </Button>
+          )}
         </div>
+        <Dialog open={archiveOpen} onOpenChange={setArchiveOpen}>
+          <DialogContent className="sm:max-w-xl">
+            <DialogHeader>
+              <DialogTitle>Edenred arşivi</DialogTitle>
+              <DialogDescription>Daha önce yüklenen Excel dosyaları — işlemleri listede kalmaya devam eder.</DialogDescription>
+            </DialogHeader>
+            <div className="grid max-h-[60vh] gap-2 overflow-y-auto">
+              {statements
+                .slice(0, -1)
+                .reverse()
+                .map((st) => (
+                  <FileChip key={st.id} st={st} onDelete={askDelete} />
+                ))}
+            </div>
+          </DialogContent>
+        </Dialog>
       </Card>
 
       {statements.length > 0 && (
@@ -632,6 +642,20 @@ function LicenseDialog({ value, onClose }: { value: DocView | null; onClose: () 
           ))}
       </DialogContent>
     </Dialog>
+  )
+}
+
+function FileChip({ st, onDelete, latest }: { st: EdenredStatement; onDelete: (st: EdenredStatement) => void; latest?: boolean }) {
+  return (
+    <span className="flex items-center gap-1.5 rounded-full border bg-muted/40 py-0.5 pr-1 pl-3 text-xs">
+      <FileSpreadsheet className="size-3.5 text-success" />
+      {latest && <b className="text-primary">Son yüklenen:</b>}
+      {st.file_name ?? 'Yüklenen tablo'} · {st.rows.length} satır
+      <span className="text-muted-foreground">· {format(new Date(st.created_at), 'dd.MM.yyyy HH:mm')}</span>
+      <Button variant="ghost" size="icon" className="size-6" title="Bu dökümü sil" onClick={() => onDelete(st)}>
+        <Trash2 className="size-3 text-destructive" />
+      </Button>
+    </span>
   )
 }
 
