@@ -23,7 +23,6 @@ import {
   Car,
   Briefcase,
   Shapes,
-  Wallet,
   CalendarClock,
   type LucideIcon,
   PanelLeftOpen,
@@ -159,7 +158,6 @@ export function ExpensesPage() {
   const unpaidBills = utilityBills.filter((b) => !b.is_paid)
   const unpaidBillsTotal = unpaidBills.reduce((sum, b) => sum + Number(b.amount), 0)
   const { data: entries = [], isLoading: entriesLoading } = useExpenseEntries({ from: from || undefined, to: to || undefined })
-  const entriesTotal = entries.reduce((sum, e) => sum + Number(e.amount), 0)
 
   function exportAllSections() {
     if (entries.length === 0) {
@@ -181,12 +179,6 @@ export function ExpensesPage() {
     .filter((e) => e.category === 'hizmet_gideri')
     .reduce((sum, e) => sum + Number(e.amount), 0)
   const otherTotal = expenses.filter((e) => e.category === 'diger').reduce((sum, e) => sum + Number(e.amount), 0)
-  const grandTotal = serviceTotal + otherTotal + entriesTotal
-  const groupTotals = SECTION_GROUPS.map((g) => ({
-    label: g.label,
-    tone: g.tone,
-    total: entries.filter((e) => g.keys.includes(e.category)).reduce((sum, e) => sum + Number(e.amount), 0),
-  }))
 
   return (
     <div>
@@ -226,41 +218,7 @@ export function ExpensesPage() {
       </div>
 
       {/* Özet: toplam + grupların payı */}
-      <Card className="mb-6">
-        <CardContent className="grid grid-cols-[minmax(0,1fr)] gap-5 pt-6">
-          <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary/12 text-primary ring-1 ring-primary/15">
-                <Wallet className="size-6" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-xs font-semibold tracking-wide text-muted-foreground">TOPLAM GİDER</p>
-                <p className="text-[clamp(1.5rem,2.6vw,2.25rem)] leading-tight font-semibold tracking-tight tabular-nums break-words">{currency(grandTotal)}</p>
-                <p className="text-xs text-muted-foreground">
-                  {from || to ? `${from ? format(new Date(from), 'd MMM yyyy', { locale: trLocale }) : 'Başlangıç'} – ${to ? format(new Date(to), 'd MMM yyyy', { locale: trLocale }) : 'bugün'}` : 'Tüm zamanlar'}
-                </p>
-              </div>
-            </div>
-            <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-x-6 gap-y-2 sm:flex-1 sm:max-w-3xl">
-              {[...groupTotals, { label: 'Genel', tone: 'bg-rose-500', total: serviceTotal + otherTotal }].map((g) => (
-                <div key={g.label} className="min-w-0">
-                  <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <span className={cn('size-2 shrink-0 rounded-full', g.tone)} /> {g.label}
-                  </p>
-                  <p className="truncate text-sm font-semibold tabular-nums" title={currency(g.total)}>{currency0(g.total)}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-          {grandTotal > 0 && (
-            <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-muted">
-              {[...groupTotals, { label: 'Genel', tone: 'bg-rose-500', total: serviceTotal + otherTotal }].map((g) =>
-                g.total > 0 ? <div key={g.label} className={cn('h-full', g.tone)} style={{ width: `${(g.total / grandTotal) * 100}%` }} title={`${g.label}: ${currency(g.total)}`} /> : null,
-              )}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      {/* "Toplam Gider" özet kartı kaldırıldı (kullanıcı isteği, 2026-12-01: "bu kısım olmasın") */}
 
       <Tabs value={tab} onValueChange={pick}>
       <div className={cn('grid gap-5', menuOpen && 'lg:grid-cols-[16.5rem_minmax(0,1fr)]')}>
