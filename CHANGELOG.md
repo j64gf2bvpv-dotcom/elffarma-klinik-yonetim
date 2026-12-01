@@ -3,6 +3,9 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.483] - 2026-12-01
+- Edenred: özet kartlarından "İşlem" kartı kaldırıldı.
+
 ## [2.17.482] - 2026-12-01
 - Edenred özet kartları: kim hangi plakayı kullanıyor, hangi firmadan kaç araç, plaka başına işlem sayısı ve tutar.
 

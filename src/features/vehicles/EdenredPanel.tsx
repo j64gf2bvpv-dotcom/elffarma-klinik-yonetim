@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
-import { FileSpreadsheet, FileText, Car, IdCard, Pencil, Phone, Receipt, Trash2, Upload, Printer, Users, Wallet, X } from 'lucide-react'
+import { FileSpreadsheet, FileText, Car, IdCard, Pencil, Phone, Trash2, Upload, Printer, Users, Wallet, X } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
@@ -215,7 +215,6 @@ export function EdenredPanel() {
     return [...m.entries()].map(([firm, plates]) => ({ firm, plates })).sort((a, b) => (a.firm === 'Araç kaydı yok' ? 1 : b.firm === 'Araç kaydı yok' ? -1 : a.firm.localeCompare(b.firm, 'tr')))
   }, [groups, plateUser])
   const hasAmount = statements.some((s) => detectColumns(s.headers).amount >= 0)
-  const rowCount = groups.reduce((a, g) => a + g.rows.length, 0)
   const grandTotal = groups.reduce((a, g) => a + g.total, 0)
   const dayLabel = date.split('-').reverse().join('.')
 
@@ -327,7 +326,7 @@ export function EdenredPanel() {
       )}
 
       {statements.length > 0 && (
-        <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {/* Kartlarda kim hangi plakayı kullanıyor, hangi firmadan kaç araç (kullanıcı isteği, 2026-12-01) */}
           <Summary icon={Users} label="Personel" value={String(groups.length)}>
             {groups.map((g) => (
@@ -345,14 +344,6 @@ export function EdenredPanel() {
                   <span className="shrink-0">{f.plates.length} araç</span>
                 </div>
                 <div className="font-mono">{f.plates.join(', ')}</div>
-              </li>
-            ))}
-          </Summary>
-          <Summary icon={Receipt} label="İşlem" value={String(rowCount)}>
-            {groups.map((g) => (
-              <li key={g.name} className="flex justify-between gap-2">
-                <span className="truncate">{g.plates.join(', ') || g.name}</span>
-                <span className="shrink-0 tabular-nums">{g.rows.length}</span>
               </li>
             ))}
           </Summary>
