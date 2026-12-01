@@ -3,6 +3,9 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.495] - 2026-12-01
+- Edenred: kaydırma çubuğu kaldırıldı, tablolar sayfaya tam sığar (sabit sütunlar, istasyon kelime kelime alt satıra, dar pencerede Birim Fiyat/Miktar gizli). Firma kısa adla tek satır: "ANAKLIOĞLU · Uğur Bey · 0532 …".
+
 ## [2.17.494] - 2026-12-01
 - Edenred: tablo yazıları alt satıra geçmez; sığmazsa bütün kişi tablolarının ortak tek yatay kaydırma çubuğu (ekranın altında sabit), kişi başlıkları solda sabit kalır.
 

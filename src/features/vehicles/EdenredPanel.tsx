@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { ExportMenu } from '@/components/ExportMenu'
-import { HorizontalScroll } from '@/components/ui/table'
 import { printRows } from '@/lib/exportData'
 import { useAppSetting, useSaveAppSetting } from '@/features/appSettings/hooks'
 import { useConfirmDialog } from '@/hooks/useConfirmDialog'
@@ -243,6 +242,22 @@ export function EdenredPanel() {
       .map((v) => ({ name: idleName(v), plates: [formatPlate(v.plate_number)], rows: [], total: 0 }))
       .filter((g) => (!fName || g.name === fName) && (!fPlate || g.plates[0] === fPlate)),
   ]
+  // Bütün dökümde her satırda aynı olan sütunlar (Cihaz Tipi, Yakıt Tipi) hiçbir kartta gösterilmez; uzun yazılı
+  // sütunlar (istasyon) kalan genişliği paylaşır — tablo kaydırmasız sayfaya tam sığar (kullanıcı isteği, 2026-12-01)
+  const { globalConstant, wideCols } = React.useMemo(() => {
+    const c = detectColumns(headers)
+    const all = groups.flatMap((g) => g.rows.map((r) => r.cells))
+    const keep = new Set([c.plate, c.amount, c.date])
+    const constantSet = new Set<number>()
+    const wide = new Set<number>()
+    headers.forEach((_, i) => {
+      if (keep.has(i) || !all.length) return
+      const first = String(all[0][i] ?? '')
+      if (first.trim() && all.every((r) => String(r[i] ?? '') === first)) constantSet.add(i)
+      else if (all.some((r) => String(r[i] ?? '').length > 22)) wide.add(i)
+    })
+    return { globalConstant: constantSet, wideCols: wide }
+  }, [groups, headers])
   const firmStats = React.useMemo(() => {
     const m = new Map<string, string[]>()
     for (const g of groups)
@@ -428,8 +443,7 @@ export function EdenredPanel() {
       ) : shownGroups.length === 0 ? (
         <Card className="items-center py-10 text-center text-sm text-muted-foreground">Filtreye uyan işlem yok</Card>
       ) : (
-        <HorizontalScroll>
-          <div className="space-y-4">
+        <div className="space-y-4">
         {shownGroups.map((g, gi) => (
           <PersonCard
             key={g.name}
@@ -446,10 +460,11 @@ export function EdenredPanel() {
             toggleUtts={(v) => updateVehicleMut.mutate({ id: v.id, input: { has_utts: !v.has_utts } })}
             people={people}
             onAssign={(plate, person) => assign.mutate({ plate, person })}
+            globalConstant={globalConstant}
+            wideCols={wideCols}
           />
         ))}
-          </div>
-        </HorizontalScroll>
+        </div>
       )}
 
       <LicenseDialog value={license} onClose={() => setLicense(null)} />
@@ -475,11 +490,11 @@ function VendorBlock({ vendor }: { vendor: string }) {
     setOpen(true)
   }
   return (
-    <span className="flex flex-col gap-0.5 rounded-lg bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
-      <span>
-        Firma: <b className="text-foreground">{vendor}</b>
-      </span>
+    // Kısa ve tek satır: "ANAKLIOĞLU · Uğur Bey · 0532 …" (kullanıcı isteği, 2026-12-01: "uzun uzun yazmasın")
+    <span className="flex flex-wrap items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
+      <b className="text-foreground">{vendor}</b>
       <span className="flex items-center gap-1.5">
+        <span>·</span>
         <Phone className="size-3 text-primary" />
         {contact?.phone ? (
           <span className="text-foreground">
@@ -694,6 +709,8 @@ function PersonCard({
   vehicleOf,
   toggleUtts,
   people,
+  globalConstant,
+  wideCols,
   onAssign,
 }: {
   group: PersonGroup
@@ -709,6 +726,8 @@ function PersonCard({
   vehicleOf: (plate: string) => VehicleWithRelations | undefined
   toggleUtts: (v: VehicleWithRelations) => void
   people: Personnel[]
+  globalConstant: Set<number>
+  wideCols: Set<number>
   onAssign: (plate: string, person: Personnel) => void
 }) {
   // Personel sütunu başlıkta zaten yazıyor, tabloda tekrarlanmaz
@@ -726,13 +745,18 @@ function PersonCard({
           .filter((i) => i !== cols.plate && i !== cols.amount && i !== cols.date && String(group.rows[0].cells[i] ?? '').trim() && group.rows.every((r) => String(r.cells[i] ?? '') === String(group.rows[0].cells[i] ?? '')))
       : [],
   )
-  const shown = headers.map((h, i) => ({ h, i })).filter((c) => c.i !== cols.person && !constant.has(c.i))
+  const shown = headers.map((h, i) => ({ h, i })).filter((c) => c.i !== cols.person && !constant.has(c.i) && !globalConstant.has(c.i))
+  // Sabit sütun genişlikleri; uzun yazılı sütun kalan yeri alır ve kelime kelime alt satıra geçer
+  const colWidth = (i: number) =>
+    wideCols.has(i) ? '' : i === cols.plate ? 'w-24 xl:w-28' : i === cols.date ? 'w-28 xl:w-40' : i === cols.amount ? 'w-24' : 'hidden xl:table-column xl:w-24'
+  // Dar pencerede önemi az sütunlar (Birim Fiyat, Miktar) gizlenir; Excel / PDF çıktısında hepsi var
+  const minor = (i: number) => !wideCols.has(i) && i !== cols.plate && i !== cols.date && i !== cols.amount
   const personExport = buildExport([group], headers, false)
   const personPhoto = people.find((x) => x.full_name === group.name)
   return (
     <Card className="gap-0 overflow-hidden py-0 shadow-md">
       {/* Numara rozeti ismin hemen yanında sabit; uzun firma bilgisi kendi içinde alt satıra geçer (kullanıcı isteği, 2026-12-01) */}
-      <div className="sticky left-0 flex w-full items-start gap-3 border-b bg-gradient-to-r from-primary/12 to-transparent px-4 py-3 [contain:inline-size]">
+      <div className="flex items-start gap-3 border-b bg-gradient-to-r from-primary/12 to-transparent px-4 py-3">
         <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-primary text-sm font-bold text-primary-foreground">{index}</span>
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-2 font-semibold">
@@ -812,16 +836,21 @@ function PersonCard({
           />
         </div>
       </div>
-      {/* Kişi başına ayrı yatay kaydırma yok — tablo genişliğe sığar, yazı alt satıra geçer; sayfada tek kaydırma çubuğu (2026-12-01) */}
       <div>
-        {/* Yazılar alt satıra geçmez; tablo sığmazsa bütün kişi tablolarının ortak tek yatay kaydırma çubuğu çıkar
-            (kullanıcı isteği, 2026-12-01: "geçmesin, kaydırma çubuğu koy") */}
-        <table className={cn('w-full border-separate border-spacing-0 [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap', GRID)}>
+        {/* Kaydırma çubuğu yok, tablo sayfaya tam sığar (kullanıcı isteği, 2026-12-01: "kaydırma çubuğu olmasın, vazgeçtim,
+            sayfaya karışmadan tam sığsın") */}
+        <table className={cn('w-full table-fixed border-separate border-spacing-0 [&_td]:px-2.5! [&_th]:px-2.5! [&_th]:whitespace-normal', GRID)}>
+          <colgroup>
+            <col className="w-11" />
+            {shown.map((c) => (
+              <col key={c.i} className={colWidth(c.i)} />
+            ))}
+          </colgroup>
           <thead>
             <tr>
               <th className="w-10 text-center!">#</th>
               {shown.map((c) => (
-                <th key={c.i} className={cn(c.i === cols.amount && 'text-right!')}>
+                <th key={c.i} className={cn(c.i === cols.amount && 'text-right!', minor(c.i) && 'hidden xl:table-cell')}>
                   {c.h}
                 </th>
               ))}
@@ -839,7 +868,7 @@ function PersonCard({
               <tr key={ri} className="hover:bg-muted/40">
                 <td className="text-center text-muted-foreground tabular-nums">{ri + 1}</td>
                 {shown.map((c) => (
-                  <td key={c.i} className={cn(c.i === cols.amount && 'text-right font-semibold tabular-nums')}>
+                  <td key={c.i} className={cn(wideCols.has(c.i) || c.i === cols.date ? 'whitespace-normal break-words' : 'whitespace-nowrap', c.i === cols.amount && 'text-right font-semibold tabular-nums', minor(c.i) && 'hidden xl:table-cell')}>
                     {c.i === cols.plate && String(r.cells[c.i] ?? '').trim() ? (
                       <button type="button" title="Ehliyeti aç" onClick={() => onPlate(formatPlate(r.cells[c.i]))} className="underline-offset-4 hover:text-primary hover:underline">
                         {show(r.cells[c.i] ?? '', c.i)}
