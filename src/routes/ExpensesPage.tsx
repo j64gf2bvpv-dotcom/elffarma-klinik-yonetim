@@ -26,6 +26,7 @@ import {
   Wallet,
   CalendarClock,
   type LucideIcon,
+  PanelLeftOpen,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { format } from 'date-fns'
@@ -140,9 +141,20 @@ export function ExpensesPage() {
   }
   // Fatura, ofis ve muhasebe gider bölümleri (kullanıcı isteği, 2026-11-11 / 2026-11-12)
   // ?bolum=fatura_takibi gibi doğrudan bağlantı (eski /faturalar sayfası buraya yönlenir)
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const bolum = searchParams.get('bolum')
-  const [tab, setTab] = React.useState(bolum === 'fatura_takibi' ? 'elektrik' : bolum || 'genel')
+  const [lastTab, setTab] = React.useState(bolum === 'fatura_takibi' ? 'elektrik' : bolum || 'genel')
+  const tab = bolum ? (bolum === 'fatura_takibi' ? 'elektrik' : bolum) : lastTab
+  // Sol bölüm menüsü bir bölüm seçilince gizlenir, içerik tam genişliğe yayılır; seçilen bölüm adres satırına
+  // (?bolum=…) yazılır, böylece "geri" yapınca bölüm menüsüne dönülür (kullanıcı isteği, 2026-12-01)
+  const menuOpen = !bolum
+  const pick = (k: string) => {
+    setTab(k)
+    setSearchParams({ bolum: k })
+  }
+  const setMenuOpen = (open: boolean) => {
+    if (open) setSearchParams({})
+  }
   const { data: utilityBills = [] } = useUtilityBills()
   const unpaidBills = utilityBills.filter((b) => !b.is_paid)
   const unpaidBillsTotal = unpaidBills.reduce((sum, b) => sum + Number(b.amount), 0)
@@ -250,11 +262,12 @@ export function ExpensesPage() {
         </CardContent>
       </Card>
 
-      <Tabs value={tab} onValueChange={setTab}>
-      <div className="grid gap-5 lg:grid-cols-[16.5rem_minmax(0,1fr)]">
+      <Tabs value={tab} onValueChange={pick}>
+      <div className={cn('grid gap-5', menuOpen && 'lg:grid-cols-[16.5rem_minmax(0,1fr)]')}>
         {/* Kategori menüsü — gruplu, simgeli, dönem tutarıyla */}
+        {menuOpen && (
         <Card className="h-fit gap-0 p-2 lg:sticky lg:top-4">
-          <CategoryButton icon={SECTION_ICON.genel} label="Genel Giderler" total={serviceTotal + otherTotal} count={expenses.length} active={tab === 'genel'} onClick={() => setTab('genel')} />
+          <CategoryButton icon={SECTION_ICON.genel} label="Genel Giderler" total={serviceTotal + otherTotal} count={expenses.length} active={tab === 'genel'} onClick={() => pick('genel')} />
           {SECTION_GROUPS.map((g) => (
             <div key={g.label} className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))] gap-0.5 lg:block">
               {/* Grup başlığı: şeffaf kırmızı buzlu cam zemin (kullanıcı isteği, 2026-11-19) */}
@@ -274,15 +287,21 @@ export function ExpensesPage() {
                     count={list.length}
                     alert={BILL_CATEGORY_OF[k] ? unpaidBills.filter((b) => b.category === BILL_CATEGORY_OF[k]).length : 0}
                     active={tab === k}
-                    onClick={() => setTab(k)}
+                    onClick={() => pick(k)}
                   />
                 )
               })}
             </div>
           ))}
         </Card>
+        )}
         <div className="min-w-0">
           <div className="mb-3 flex flex-wrap items-center gap-3">
+            {!menuOpen && (
+              <Button variant="outline" onClick={() => setMenuOpen(true)} title="Bölüm menüsünü aç">
+                <PanelLeftOpen /> Bölümler
+              </Button>
+            )}
             {(() => {
               const Icon = SECTION_ICON[tab] ?? Shapes
               const label = tab === 'genel' ? 'Genel Giderler' : tab === 'fatura_takibi' ? 'Fatura Takibi' : (EXPENSE_ENTRY_SECTIONS.find((x) => x.key === tab)?.label ?? '')

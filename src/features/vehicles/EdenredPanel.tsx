@@ -13,6 +13,8 @@ import { useConfirmDialog } from '@/hooks/useConfirmDialog'
 import { readWorkbookMatrices } from '@/features/stock/owedListImport'
 import { useVehicles } from '@/features/vehicles/hooks'
 import { vehicleUserName } from '@/features/vehicles/api'
+import { usePersonnel } from '@/features/personnel/hooks'
+import { personOfName } from '@/features/personnel/vehicleLink'
 import {
   cellDate,
   cellDisplay,
@@ -90,11 +92,31 @@ export function EdenredPanel() {
     }
   }
 
+  // Personel Özlük Dosyası'ndaki tam ad (araçta çoğu zaman yalnız "Duygu" yazar) — yalnız yöneticiye açık, değilse araçtaki ad
+  const { data: people = [] } = usePersonnel()
   const plateUser = React.useMemo(() => {
-    const m = new Map<string, string>()
-    for (const v of vehicles) if (v.plate_number) m.set(plateKey(v.plate_number), vehicleUserName(v) ?? v.plate_number)
-    return m
-  }, [vehicles])
+    const exact = new Map<string, string>()
+    const tail = new Map<string, string[]>()
+    for (const v of vehicles) {
+      if (!v.plate_number) continue
+      const user = vehicleUserName(v)
+      const name = (user && personOfName(user, people)?.full_name) || user || formatPlate(v.plate_number)
+      const k = plateKey(v.plate_number)
+      exact.set(k, name)
+      // İl kodu farklı yazılmışsa ("06 EYN 355" ↔ "34 EYN 355") harf + rakam kısmı tek araçla eşleşiyorsa o
+      const t = k.replace(/^\d{2}/, '')
+      tail.set(t, [...(tail.get(t) ?? []), name])
+    }
+    return {
+      get: (plate: string) => {
+        const k = plateKey(plate)
+        const hit = exact.get(k)
+        if (hit) return hit
+        const t = tail.get(k.replace(/^\d{2}/, ''))
+        return t && t.length === 1 ? t[0] : undefined
+      },
+    }
+  }, [vehicles, people])
 
   // Bütün dökümlerin satırları personele göre gruplanır
   const { groups, headers, hasDate } = React.useMemo(() => {
@@ -249,8 +271,35 @@ function PersonCard({
     return owner ? `${owner} ${p}` : p
   }
   const show = (v: string | number, i: number) => (i === cols.plate ? plateText(v) : cellDisplay(v, i === cols.date))
+  const plateCell = (v: unknown) => {
+    if (!String(v ?? '').trim()) return ''
+    const p = formatPlate(v)
+    const owner = ownerOf(p)
+    return (
+      <>
+        {owner && <span className="font-medium">{owner} </span>}
+        <span className="whitespace-nowrap">{p}</span>
+      </>
+    )
+  }
+  // Kısa sütunlar (plaka, tarih, yakıt tipi, fiyat, miktar, tutar) tek satır; yalnız uzun yazılı sütunlar (istasyon vb.)
+  // kelime kelime alt satıra geçer — kelime ortadan bölünmez (kullanıcı isteği, 2026-12-01: "yazılar ezik büzük olmasın")
+  const longCols = new Set(
+    headers
+      .map((_, i) => i)
+      .filter((i) => i !== cols.plate && i !== cols.date && i !== cols.amount && group.rows.some((r) => String(r.cells[i] ?? '').length > 22)),
+  )
   const nameIsPlate = group.plates.length === 1 && group.name === group.plates[0]
-  const shown = headers.map((h, i) => ({ h, i })).filter((c) => c.i !== cols.person)
+  // Her satırda aynı olan sütunlar (ör. Cihaz Tipi "Taşıt Tanıma Birimi (UTTS)", Yakıt Tipi "KURŞUNSUZ") tabloda tekrar
+  // edilmez, başlıkta bir kez yazılır — tablo genişler, yazılar sıkışmaz (kullanıcı isteği, 2026-12-01). Dışa aktarmada hepsi var.
+  const constant = new Set(
+    group.rows.length > 1
+      ? headers
+          .map((_, i) => i)
+          .filter((i) => i !== cols.plate && i !== cols.amount && i !== cols.date && String(group.rows[0].cells[i] ?? '').trim() && group.rows.every((r) => String(r.cells[i] ?? '') === String(group.rows[0].cells[i] ?? '')))
+      : [],
+  )
+  const shown = headers.map((h, i) => ({ h, i })).filter((c) => c.i !== cols.person && !constant.has(c.i))
   return (
     <Card className="gap-0 overflow-hidden py-0 shadow-md">
       <div className="flex flex-wrap items-center gap-3 border-b bg-gradient-to-r from-primary/12 to-transparent px-4 py-3">
@@ -264,7 +313,15 @@ function PersonCard({
               </span>
             ))}
           </p>
-          <p className="text-xs text-muted-foreground">{group.rows.length} işlem</p>
+          <p className="text-xs text-muted-foreground">
+            {group.rows.length} işlem
+            {[...constant].map((i) => (
+              <span key={i}>
+                {' · '}
+                {headers[i]}: <b className="font-medium text-foreground">{String(group.rows[0].cells[i])}</b>
+              </span>
+            ))}
+          </p>
         </div>
         <div className="ml-auto flex items-center gap-2">
           {hasAmount && <span className="rounded-full bg-primary/10 px-3 py-1 text-sm font-semibold text-primary tabular-nums">{money(group.total)}</span>}
@@ -277,8 +334,9 @@ function PersonCard({
           />
         </div>
       </div>
-      <div className="overflow-x-auto">
-        <table className={cn('w-full border-separate border-spacing-0', GRID)}>
+      {/* Kişi başına ayrı yatay kaydırma yok — tablo genişliğe sığar, yazı alt satıra geçer; sayfada tek kaydırma çubuğu (2026-12-01) */}
+      <div>
+        <table className={cn('w-full border-separate border-spacing-0 [&_th]:whitespace-nowrap', GRID)}>
           <thead>
             <tr>
               <th className="w-10 text-center!">#</th>
@@ -294,8 +352,8 @@ function PersonCard({
               <tr key={ri} className="hover:bg-muted/40">
                 <td className="text-center text-muted-foreground tabular-nums">{ri + 1}</td>
                 {shown.map((c) => (
-                  <td key={c.i} className={cn('whitespace-nowrap', c.i === cols.amount && 'text-right font-semibold tabular-nums')}>
-                    {show(r.cells[c.i] ?? '', c.i)}
+                  <td key={c.i} className={cn(longCols.has(c.i) ? 'whitespace-normal' : 'whitespace-nowrap', c.i === cols.amount && 'text-right font-semibold tabular-nums')}>
+                    {c.i === cols.plate ? plateCell(r.cells[c.i]) : show(r.cells[c.i] ?? '', c.i)}
                   </td>
                 ))}
               </tr>

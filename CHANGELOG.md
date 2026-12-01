@@ -3,6 +3,10 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.472] - 2026-12-01
+- Edenred: plaka Personel Özlük Dosyası'ndaki tam adla eşleşir (il kodu farklı yazılsa da), her satırda aynı olan sütunlar başlığa alınır, yazılar sıkışmaz, tek kaydırma çubuğu.
+- Giderler: bölüm seçilince sol menü gizlenir, içerik tam genişlik; geri tuşu bölüm menüsüne döner.
+
 ## [2.17.471] - 2026-12-01
 - Edenred: plakalar "06 MVH 348" düzeninde, önünde aracı kullanan kişinin adı soyadı yazar.
 
