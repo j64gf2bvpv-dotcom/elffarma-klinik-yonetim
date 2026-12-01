@@ -264,6 +264,7 @@ export function EdenredPanel() {
             onPlate={openLicense}
             onRuhsat={openRuhsat}
             hasRuhsat={(p) => !!plateUser.info(p)?.vehicle.registration_image_path}
+            vendorOf={(p) => plateUser.info(p)?.vehicle.vendor_company?.trim() || undefined}
             people={people}
             onAssign={(plate, person) => assign.mutate({ plate, person })}
           />
@@ -376,6 +377,7 @@ function PersonCard({
   onPlate,
   onRuhsat,
   hasRuhsat,
+  vendorOf,
   people,
   onAssign,
 }: {
@@ -387,6 +389,8 @@ function PersonCard({
   onPlate: (plate: string) => void
   onRuhsat: (plate: string) => void
   hasRuhsat: (plate: string) => boolean
+  /** Aracın kiralandığı firma (Araçlar › Firma) */
+  vendorOf: (plate: string) => string | undefined
   people: Personnel[]
   onAssign: (plate: string, person: Personnel) => void
 }) {
@@ -434,6 +438,12 @@ function PersonCard({
                   <Button variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs font-medium" title="Aracın ruhsatını aç" onClick={() => onRuhsat(p)}>
                     <IdCard className="size-3.5" /> Ruhsat
                   </Button>
+                )}
+                {/* Ruhsatın yanında aracın alındığı firma (kullanıcı isteği, 2026-12-01) */}
+                {vendorOf(p) && (
+                  <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground" title="Aracın alındığı firma">
+                    Firma: <b className="text-foreground">{vendorOf(p)}</b>
+                  </span>
                 )}
               </React.Fragment>
             ))}

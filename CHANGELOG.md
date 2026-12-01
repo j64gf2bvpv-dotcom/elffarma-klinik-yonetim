@@ -3,6 +3,9 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.476] - 2026-12-01
+- Edenred: ruhsat düğmesinin yanında aracın alındığı firma yazar.
+
 ## [2.17.475] - 2026-12-01
 - Edenred: plakanın yanında "Ruhsat" düğmesi — aracın ruhsat fotoğrafını açar.
 
