@@ -3,6 +3,9 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.478] - 2026-12-01
+- Edenred: kişi kartında toplam litre; dışa aktarmalarda her kişinin altında toplam (litre + tutar), toplu çıktıda genel toplam; ayrı Yazdır düğmesi.
+
 ## [2.17.477] - 2026-12-01
 - Edenred: isme, plakaya ve işlem tarihine göre filtre; süzülen listenin tamamı Excel / PDF / PNG çıktısı. Araç firması büyük harfle tam ünvanıyla yazar.
 

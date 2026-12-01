@@ -1,13 +1,14 @@
 import * as React from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
-import { FileSpreadsheet, FileText, IdCard, Receipt, Trash2, Upload, Users, Wallet, X } from 'lucide-react'
+import { FileSpreadsheet, FileText, IdCard, Receipt, Trash2, Upload, Printer, Users, Wallet, X } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { ExportMenu } from '@/components/ExportMenu'
+import { printRows } from '@/lib/exportData'
 import { useConfirmDialog } from '@/hooks/useConfirmDialog'
 import { readWorkbookMatrices } from '@/features/stock/owedListImport'
 import { useVehicles } from '@/features/vehicles/hooks'
@@ -195,21 +196,8 @@ export function EdenredPanel() {
   }, [statements, plateUser, fName, fPlate, fFrom, fTo])
 
   // Süzülen bütün satırlar tek liste — Excel / PDF / PNG çıktısı (kullanıcı isteği, 2026-12-01)
-  const exportRows = React.useMemo(() => groups.flatMap((g) => g.rows.map((r) => ({ name: g.name, cells: r.cells }))), [groups])
-  const exportCols = React.useMemo(() => {
-    const c = detectColumns(headers)
-    return [
-      { header: 'Personel', value: (r: { name: string; cells: (string | number)[] }) => r.name },
-      ...headers
-        .map((h, i) => ({ h, i }))
-        .filter((x) => x.i !== c.person)
-        .map((x) => ({
-          header: x.h,
-          value: (r: { name: string; cells: (string | number)[] }) =>
-            x.i === c.plate ? (String(r.cells[x.i] ?? '').trim() ? formatPlate(r.cells[x.i]) : '') : cellDisplay(r.cells[x.i] ?? '', x.i === c.date),
-        })),
-    ]
-  }, [headers])
+  // Her kişinin altında aldığı toplam benzin (litre + tutar), en sonda genel toplam (kullanıcı isteği, 2026-12-01)
+  const { rows: exportRows, columns: exportCols } = React.useMemo(() => buildExport(groups, headers, true), [groups, headers])
   const exportTitle = ['Edenred Akaryakıt', fName, fPlate, fFrom || fTo ? `${fFrom ? fFrom.split('-').reverse().join('.') : '…'} – ${fTo ? fTo.split('-').reverse().join('.') : '…'}` : '']
     .filter(Boolean)
     .join(' — ')
@@ -310,7 +298,11 @@ export function EdenredPanel() {
               <X /> Filtreyi temizle
             </Button>
           )}
-          <div className="ml-auto">
+          <div className="ml-auto flex flex-wrap gap-2">
+            {/* Ayrı "Yazdır" düğmesi (kullanıcı isteği, 2026-12-01: "yazdır kısmı da olsun") — herkes, kişi altı toplamlarla */}
+            <Button variant="outline" onClick={() => (exportRows.length ? printRows(exportTitle, exportCols, exportRows) : toast.error('Yazdırılacak veri yok'))}>
+              <Printer /> Yazdır
+            </Button>
             <ExportMenu<(typeof exportRows)[number]>
               title={exportTitle}
               filename={`edenred-akaryakit${fName ? `-${fName}` : ''}${fPlate ? `-${fPlate.replace(/\s/g, '')}` : ''}`}
@@ -366,6 +358,60 @@ export function EdenredPanel() {
       {dialog}
     </div>
   )
+}
+
+interface ExRow {
+  name: string
+  cells?: (string | number)[]
+  total?: { label: string; qty: number; amount: number; count: number }
+}
+
+const litre = (n: number) => n.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' L'
+
+/** Kişinin aldığı toplam yakıt (litre) — "Miktar" sütunundan */
+function groupQty(g: PersonGroup, headers: string[]): number {
+  const c = detectColumns(headers)
+  return c.qty >= 0 ? g.rows.reduce((a, r) => a + (trNumber(r.cells[c.qty]) ?? 0), 0) : 0
+}
+
+/**
+ * Dışa aktarma satırları: kişinin işlemleri, altında "TOPLAM" satırı (toplam litre + tutar); birden fazla kişi varsa
+ * en sonda "GENEL TOPLAM".
+ */
+function buildExport(groups: PersonGroup[], headers: string[], withPerson: boolean) {
+  const c = detectColumns(headers)
+  const rows: ExRow[] = []
+  let gq = 0
+  let ga = 0
+  let gc = 0
+  for (const g of groups) {
+    for (const r of g.rows) rows.push({ name: g.name, cells: r.cells })
+    const qty = groupQty(g, headers)
+    rows.push({ name: g.name, total: { label: `TOPLAM — ${g.name}`, qty, amount: g.total, count: g.rows.length } })
+    gq += qty
+    ga += g.total
+    gc += g.rows.length
+  }
+  if (groups.length > 1) rows.push({ name: '', total: { label: 'GENEL TOPLAM', qty: gq, amount: ga, count: gc } })
+  const cell = (r: ExRow, i: number): string | number => {
+    if (r.total) {
+      if (i === c.qty) return litre(r.total.qty)
+      if (i === c.amount) return money(r.total.amount)
+      if (i === (c.plate >= 0 ? c.plate : -1) && !withPerson) return r.total.label
+      if (i === c.date) return `${r.total.count} işlem`
+      return ''
+    }
+    const v = r.cells?.[i] ?? ''
+    return i === c.plate ? (String(v).trim() ? formatPlate(v) : '') : cellDisplay(v, i === c.date)
+  }
+  const columns = [
+    ...(withPerson ? [{ header: 'Personel', value: (r: ExRow) => (r.total ? r.total.label : r.name) }] : []),
+    ...headers
+      .map((h, i) => ({ h, i }))
+      .filter((x) => x.i !== c.person)
+      .map((x) => ({ header: x.h, value: (r: ExRow) => cell(r, x.i) })),
+  ]
+  return { rows, columns }
 }
 
 interface DocView {
@@ -508,6 +554,7 @@ function PersonCard({
       : [],
   )
   const shown = headers.map((h, i) => ({ h, i })).filter((c) => c.i !== cols.person && !constant.has(c.i))
+  const personExport = buildExport([group], headers, false)
   return (
     <Card className="gap-0 overflow-hidden py-0 shadow-md">
       <div className="flex flex-wrap items-center gap-3 border-b bg-gradient-to-r from-primary/12 to-transparent px-4 py-3">
@@ -567,13 +614,18 @@ function PersonCard({
           </p>
         </div>
         <div className="ml-auto flex items-center gap-2">
+          {cols.qty >= 0 && (
+            <span className="rounded-full bg-muted px-3 py-1 text-sm font-semibold tabular-nums" title="Toplam alınan yakıt">
+              {litre(groupQty(group, headers))}
+            </span>
+          )}
           {hasAmount && <span className="rounded-full bg-primary/10 px-3 py-1 text-sm font-semibold text-primary tabular-nums">{money(group.total)}</span>}
-          <ExportMenu<PersonGroup['rows'][number]>
-            title={`Edenred — ${group.name} — ${dayLabel}`}
+          <ExportMenu<ExRow>
+            title={`Edenred — ${group.name}${group.plates.length ? ` (${group.plates.join(', ')})` : ''} — Toplam ${litre(groupQty(group, headers))} · ${money(group.total)}`}
             filename={`edenred-${group.name}-${dayLabel}`}
-            rows={group.rows}
+            rows={personExport.rows}
             triggerSize="sm"
-            columns={headers.map((h, i) => ({ header: h, value: (r) => show(r.cells[i] ?? '', i) }))}
+            columns={personExport.columns}
           />
         </div>
       </div>

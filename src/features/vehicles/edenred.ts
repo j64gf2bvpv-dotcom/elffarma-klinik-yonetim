@@ -73,6 +73,8 @@ export interface EdenredColumns {
   card: number
   amount: number
   date: number
+  /** Alınan yakıt miktarı (litre) */
+  qty: number
 }
 
 export function detectColumns(headers: string[]): EdenredColumns {
@@ -88,6 +90,7 @@ export function detectColumns(headers: string[]): EdenredColumns {
     card: find(CARD),
     amount: amountIdx,
     date: find(DATE),
+    qty: find(/miktar|litre|^lt$|^lt\b/, /tutar|fiyat/),
   }
 }
 
