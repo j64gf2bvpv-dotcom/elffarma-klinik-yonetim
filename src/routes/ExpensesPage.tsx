@@ -5,7 +5,6 @@ import {
   Wrench,
   Receipt as ReceiptIcon,
   Zap,
-  FileSpreadsheet,
   Droplets,
   Flame,
   Wifi,
@@ -36,24 +35,18 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
 import { BulkDeleteBar } from '@/components/BulkDeleteBar'
 import { deleteExpense } from '@/features/expenses/api'
 import { useQueryClient } from '@tanstack/react-query'
-import { Label } from '@/components/ui/label'
 import { ExpenseForm } from '@/features/expenses/ExpenseForm'
 import { useDeleteExpense, useExpenses } from '@/features/expenses/hooks'
-import { ExportMenu } from '@/components/ExportMenu'
 import { EdenredPanel } from '@/features/vehicles/EdenredPanel'
 import { tr } from '@/i18n/tr'
-import type { Expense } from '@/types/database'
 import { Tabs, TabsContent } from '@/components/ui/tabs'
-import { exportToExcelMultiSheet } from '@/lib/exportData'
 import { EXPENSE_ENTRY_SECTIONS } from '@/features/expenseEntries/api'
 import { useExpenseEntries } from '@/features/expenseEntries/hooks'
 import { ExpenseEntriesPanel } from '@/features/expenseEntries/ExpenseEntriesPanel'
-import { entryExportColumns } from '@/features/expenseEntries/columns'
 import { confirmAction } from '@/hooks/useConfirmDialog'
 import { cn } from '@/lib/utils'
 import { useSearchParams } from 'react-router-dom'
@@ -108,8 +101,9 @@ const SECTION_GROUPS: { label: string; tone: string; keys: string[] }[] = [
 ]
 
 export function ExpensesPage() {
-  const [from, setFrom] = React.useState('')
-  const [to, setTo] = React.useState('')
+  // Tarih aralığı filtresi kaldırıldı (2026-12-01) — her zaman tüm kayıtlar
+  const from = ''
+  const to = ''
   const [selectedId, setSelectedId] = React.useState<string | null>(null)
   const { data: expenses = [], isLoading } = useExpenses({
     from: from ? new Date(from + 'T00:00:00').toISOString() : undefined,
@@ -159,21 +153,6 @@ export function ExpensesPage() {
   const unpaidBillsTotal = unpaidBills.reduce((sum, b) => sum + Number(b.amount), 0)
   const { data: entries = [], isLoading: entriesLoading } = useExpenseEntries({ from: from || undefined, to: to || undefined })
 
-  function exportAllSections() {
-    if (entries.length === 0) {
-      toast.error('Dışa aktarılacak veri yok')
-      return
-    }
-    // Her bölüm Excel'de ayrı sayfa (eskiden yeniye)
-    exportToExcelMultiSheet(
-      'bolum-giderleri',
-      EXPENSE_ENTRY_SECTIONS.map((section) => ({
-        name: section.label.replace(/[()]/g, ''),
-        columns: entryExportColumns(section),
-        rows: entries.filter((e) => e.category === section.key).reverse(),
-      })),
-    )
-  }
 
   const serviceTotal = expenses
     .filter((e) => e.category === 'hizmet_gideri')
@@ -185,39 +164,10 @@ export function ExpensesPage() {
       <PageHeader
         title="Giderler"
         description="Fatura, ofis, akaryakıt, kargo, konaklama, kira ve diğer giderleri bölüm bölüm kaydedin ve takip edin"
-        actions={
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={exportAllSections} title="Her bölüm ayrı sayfada">
-              <FileSpreadsheet /> Tüm Bölümler Excel
-            </Button>
-            <ExportMenu<Expense>
-              title="Gider Listesi"
-              filename="giderler"
-              rows={expenses}
-              columns={[
-                { header: 'Tarih', value: (e) => format(new Date(e.expense_date), 'd.MM.yyyy HH:mm') },
-                { header: 'Kategori', value: (e) => tr.expenseCategory[e.category] },
-                { header: 'Tutar', value: (e) => Number(e.amount) },
-                { header: 'Açıklama', value: (e) => e.description ?? '' },
-              ]}
-            />
-            <ExpenseForm />
-          </div>
-        }
       />
 
-      <div className="mb-4 grid grid-cols-2 gap-4 sm:flex sm:items-end">
-        <div className="grid gap-1.5">
-          <Label htmlFor="from">Başlangıç</Label>
-          <Input id="from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor="to">Bitiş</Label>
-          <Input id="to" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-        </div>
-      </div>
-
-      {/* Özet: toplam + grupların payı */}
+      {/* Üstteki Tüm Bölümler Excel / Dışa Aktar / Yeni Gider düğmeleri ve Başlangıç–Bitiş tarihleri kaldırıldı
+          (kullanıcı isteği, 2026-12-01: "buna da gerek yok"); Genel Giderler'e ekleme kendi bölümünde */}
       {/* "Toplam Gider" özet kartı kaldırıldı (kullanıcı isteği, 2026-12-01: "bu kısım olmasın") */}
 
       <Tabs value={tab} onValueChange={pick}>
@@ -279,9 +229,10 @@ export function ExpensesPage() {
                     <p className="text-sm text-muted-foreground tabular-nums">{tab === 'fatura_takibi' ? `Ödenmemiş: ${currency(total)}` : currency(total)}</p>
                   </div>
                   {tab === 'genel' && (
-                    <div className="ml-auto flex flex-wrap gap-2 text-xs">
+                    <div className="ml-auto flex flex-wrap items-center gap-2 text-xs">
                       <span className="rounded-full border px-2.5 py-1">Hizmet gideri: <b className="tabular-nums">{currency0(serviceTotal)}</b></span>
                       <span className="rounded-full border px-2.5 py-1">Diğer: <b className="tabular-nums">{currency0(otherTotal)}</b></span>
+                      <ExpenseForm />
                     </div>
                   )}
                 </>
