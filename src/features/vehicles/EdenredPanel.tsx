@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
-import { FileSpreadsheet, FileText, IdCard, MapPin, Receipt, Trash2, Upload, Printer, Users, Wallet, X } from 'lucide-react'
+import { FileSpreadsheet, FileText, IdCard, Pencil, Phone, Receipt, Trash2, Upload, Printer, Users, Wallet, X } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
@@ -9,13 +9,14 @@ import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { ExportMenu } from '@/components/ExportMenu'
 import { printRows } from '@/lib/exportData'
+import { useAppSetting, useSaveAppSetting } from '@/features/appSettings/hooks'
 import { useConfirmDialog } from '@/hooks/useConfirmDialog'
 import { readWorkbookMatrices } from '@/features/stock/owedListImport'
 import { useVehicles } from '@/features/vehicles/hooks'
 import { createVehicle, vehicleUserName, type VehicleWithRelations } from '@/features/vehicles/api'
 import { fetchPersonnelDocuments } from '@/features/personnel/api'
 import { getDocumentUrl, isPdfPath, openDocument } from '@/lib/documentAttachments'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { usePersonnel } from '@/features/personnel/hooks'
 import { personOfName } from '@/features/personnel/vehicleLink'
 import {
@@ -360,6 +361,79 @@ export function EdenredPanel() {
   )
 }
 
+/** Araç kiralama firmalarının yetkili kişi / telefon bilgisi — app_settings'te firma adına göre tutulur */
+type VendorContacts = Record<string, { name: string; phone: string }>
+const VENDOR_CONTACTS_KEY = 'vehicle_vendor_contacts'
+
+function VendorBlock({ vendor }: { vendor: string }) {
+  const { data: contacts } = useAppSetting<VendorContacts>(VENDOR_CONTACTS_KEY)
+  const save = useSaveAppSetting<VendorContacts>(VENDOR_CONTACTS_KEY)
+  const contact = contacts?.[vendor]
+  const [open, setOpen] = React.useState(false)
+  const [name, setName] = React.useState('')
+  const [phone, setPhone] = React.useState('')
+  const edit = () => {
+    setName(contact?.name ?? '')
+    setPhone(contact?.phone ?? '')
+    setOpen(true)
+  }
+  return (
+    <span className="flex flex-col gap-0.5 rounded-lg bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
+      <span>
+        Firma: <b className="text-foreground">{vendor}</b>
+      </span>
+      <span className="flex items-center gap-1.5">
+        <Phone className="size-3 text-primary" />
+        {contact?.phone ? (
+          <span className="text-foreground">
+            {contact.name ? `${contact.name} · ` : ''}
+            <b className="tabular-nums">{contact.phone}</b>
+          </span>
+        ) : (
+          <span className="italic">Yetkili numarası girilmedi</span>
+        )}
+        <button type="button" title="Yetkili kişi ve telefonu düzenle" onClick={edit} className="rounded p-0.5 hover:bg-background hover:text-primary">
+          <Pencil className="size-3" />
+        </button>
+      </span>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Firma yetkilisi</DialogTitle>
+            <DialogDescription>{vendor}</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-3">
+            <div className="space-y-1">
+              <label className="block text-xs font-medium text-muted-foreground">Yetkili adı soyadı</label>
+              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="ör. Ahmet Yılmaz" />
+            </div>
+            <div className="space-y-1">
+              <label className="block text-xs font-medium text-muted-foreground">Telefon</label>
+              <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="ör. 0532 123 45 67" />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setOpen(false)}>
+              Vazgeç
+            </Button>
+            <Button
+              onClick={() => {
+                const next = { ...(contacts ?? {}) }
+                if (name.trim() || phone.trim()) next[vendor] = { name: name.trim(), phone: phone.trim() }
+                else delete next[vendor]
+                save.mutate(next, { onSuccess: () => setOpen(false) })
+              }}
+              disabled={save.isPending}
+            >
+              Kaydet
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </span>
+  )
+}
+
 interface ExRow {
   name: string
   cells?: (string | number)[]
@@ -566,28 +640,9 @@ function PersonCard({
                   </Button>
                 )}
                 {/* Ruhsatın yanında aracın alındığı firma (kullanıcı isteği, 2026-12-01) */}
-                {/* Firmaya tıklayınca Google'da telefon / adres, harita simgesi ile konum (kullanıcı isteği, 2026-12-01) */}
-                {vendorOf(p) && (
-                  <span className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => window.open(`https://www.google.com/search?q=${encodeURIComponent(vendorOf(p)!.replace(/^.*? — /, ''))}`, '_blank')}
-                      className="rounded-full bg-muted px-2.5 py-0.5 text-left text-xs font-medium text-muted-foreground hover:bg-primary/10 hover:text-primary"
-                      title="Google'da firmanın telefonunu ve adresini göster"
-                    >
-                      Firma: <b className="text-foreground">{vendorOf(p)}</b>
-                    </button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="size-7"
-                      title="Google Haritalar'da konumu aç"
-                      onClick={() => window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(vendorOf(p)!.replace(/^.*? — /, ''))}`, '_blank')}
-                    >
-                      <MapPin className="size-4 text-primary" />
-                    </Button>
-                  </span>
-                )}
+                {/* Firma adı, altında yetkili kişi ve telefonu (kullanıcı isteği, 2026-12-01: "Google'dan görünmesin, yetkili
+                    numarasını firma isminin altına ekle"); kalemle düzenlenir, aynı firmanın bütün araçlarında görünür */}
+                {vendorOf(p) && <VendorBlock vendor={vendorOf(p)!} />}
               </React.Fragment>
             ))}
             {nameIsPlate && people.length > 0 && (

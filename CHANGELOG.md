@@ -3,6 +3,9 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.481] - 2026-12-01
+- Edenred: Google bağlantıları kaldırıldı; firma adının altında yetkili kişi ve telefonu (kalemle düzenlenir, aynı firmanın tüm araçlarında görünür).
+
 ## [2.17.480] - 2026-12-01
 - Edenred: firma adına tıklayınca Google'da telefon/adres, harita simgesiyle Google Haritalar'da konum açılır.
 
