@@ -204,6 +204,15 @@ export function EdenredPanel() {
     .join(' — ')
 
   // Firma başına araç (plaka) sayısı — Araçlar › Firma; kayıtlı olmayan plakalar "Araç kaydı yok"
+  // Araçlar listesinde olup bu dökümde hiç işlemi görünmeyen araçlar
+  const idleVehicles = React.useMemo(() => {
+    const seen = new Set(groups.flatMap((g) => g.plates.map((p) => plateKey(p))))
+    return vehicles.filter((v) => v.plate_number && !seen.has(plateKey(v.plate_number)) && !seen.has(plateKey(formatPlate(v.plate_number))))
+  }, [groups, vehicles])
+  const idleName = (v: VehicleWithRelations) => {
+    const user = vehicleUserName(v)
+    return (user && personOfName(user, people)?.full_name) || user || '—'
+  }
   const firmStats = React.useMemo(() => {
     const m = new Map<string, string[]>()
     for (const g of groups)
@@ -212,8 +221,13 @@ export function EdenredPanel() {
         const firm = v ? v.toLocaleUpperCase('tr-TR').replace(/ — .*$/, '') : 'Araç kaydı yok'
         m.set(firm, [...(m.get(firm) ?? []), p])
       }
+    // Araçlar'daki, bu dökümde işlemi olmayan araçlar da sayılır (ör. Hikmet 34 KTM 870, Atınç 06 FLB 199 — 2026-12-01)
+    for (const v of idleVehicles) {
+      const firm = v.vendor_company?.trim() ? v.vendor_company.trim().toLocaleUpperCase('tr-TR').replace(/ — .*$/, '') : 'Firma girilmemiş'
+      m.set(firm, [...(m.get(firm) ?? []), formatPlate(v.plate_number)])
+    }
     return [...m.entries()].map(([firm, plates]) => ({ firm, plates })).sort((a, b) => (a.firm === 'Araç kaydı yok' ? 1 : b.firm === 'Araç kaydı yok' ? -1 : a.firm.localeCompare(b.firm, 'tr')))
-  }, [groups, plateUser])
+  }, [groups, plateUser, idleVehicles])
   const hasAmount = statements.some((s) => detectColumns(s.headers).amount >= 0)
   const grandTotal = groups.reduce((a, g) => a + g.total, 0)
   const dayLabel = date.split('-').reverse().join('.')
@@ -328,11 +342,19 @@ export function EdenredPanel() {
       {statements.length > 0 && (
         <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {/* Kartlarda kim hangi plakayı kullanıyor, hangi firmadan kaç araç (kullanıcı isteği, 2026-12-01) */}
-          <Summary icon={Users} label="Personel" value={String(groups.length)}>
+          <Summary icon={Users} label="Personel" value={String(groups.length + idleVehicles.length)}>
             {groups.map((g) => (
               <li key={g.name} className="flex items-baseline justify-between gap-2">
                 <span className="min-w-0">{g.plates.length === 1 && g.name === g.plates[0] ? 'Kayıtsız araç' : g.name}</span>
                 <span className="shrink-0 font-mono text-foreground">{g.plates.join(', ')}</span>
+              </li>
+            ))}
+            {idleVehicles.map((v) => (
+              <li key={v.id} className="flex items-baseline justify-between gap-2" title="Bu dökümde işlemi yok">
+                <span className="min-w-0">
+                  {idleName(v)} <span className="italic">(işlem yok)</span>
+                </span>
+                <span className="shrink-0 font-mono text-foreground">{formatPlate(v.plate_number)}</span>
               </li>
             ))}
           </Summary>
@@ -659,9 +681,10 @@ function PersonCard({
   const personExport = buildExport([group], headers, false)
   return (
     <Card className="gap-0 overflow-hidden py-0 shadow-md">
-      <div className="flex flex-wrap items-center gap-3 border-b bg-gradient-to-r from-primary/12 to-transparent px-4 py-3">
-        <span className="grid size-8 place-items-center rounded-full bg-primary text-sm font-bold text-primary-foreground">{index}</span>
-        <div className="min-w-0">
+      {/* Numara rozeti ismin hemen yanında sabit; uzun firma bilgisi kendi içinde alt satıra geçer (kullanıcı isteği, 2026-12-01) */}
+      <div className="flex items-start gap-3 border-b bg-gradient-to-r from-primary/12 to-transparent px-4 py-3">
+        <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-primary text-sm font-bold text-primary-foreground">{index}</span>
+        <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-2 font-semibold">
             {nameIsPlate ? <span className="text-muted-foreground">Araç kaydı bulunamadı</span> : group.name}
             {group.plates.map((p) => (
@@ -713,7 +736,7 @@ function PersonCard({
             ))}
           </p>
         </div>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-2">
           {hasAmount && <span className="rounded-full bg-primary/10 px-3 py-1 text-sm font-semibold text-primary tabular-nums">{money(group.total)}</span>}
           <ExportMenu<ExRow>
             title={`Edenred — ${group.name}${group.plates.length ? ` (${group.plates.join(', ')})` : ''} — Toplam ${money(group.total)}`}
