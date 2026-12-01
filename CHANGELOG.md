@@ -3,6 +3,9 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.469] - 2026-12-01
+- Edenred yükleme hatası "[object Object]" yerine okunur mesajla gösterilir.
+
 ## [2.17.468] - 2026-11-30
 - Gider bölümlerindeki "Tümünü sil" düğmesi kayıt yokken de görünür (pasif).
 

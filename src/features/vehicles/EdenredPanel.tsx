@@ -27,7 +27,7 @@ import {
   trNumber,
 } from '@/features/vehicles/edenred'
 import type { EdenredStatement } from '@/types/database'
-import { cn } from '@/lib/utils'
+import { cn, getErrorMessage } from '@/lib/utils'
 
 const money = (n: number) => n.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₺'
 const plateKey = (p: unknown) => String(p ?? '').replace(/\s+/g, '').toLocaleUpperCase('tr-TR')
@@ -77,7 +77,7 @@ export function EdenredPanel() {
       if (n) toast.success(`${n} satır kaydedildi`)
       else toast.error('Tabloda satır bulunamadı')
     },
-    onError: (e) => toast.error(`Kaydedilemedi: ${e instanceof Error ? e.message : String(e)}`),
+    onError: (e) => toast.error(`Kaydedilemedi: ${getErrorMessage(e)}`),
   })
 
   const remove = useMutation({
@@ -90,7 +90,7 @@ export function EdenredPanel() {
       const sheets = await readWorkbookMatrices(file)
       save.mutate({ matrices: sheets.map((s) => s.rows), fileName: file.name })
     } catch (e) {
-      toast.error(`Excel okunamadı: ${e instanceof Error ? e.message : String(e)}`)
+      toast.error(`Excel okunamadı: ${getErrorMessage(e)}`)
     }
   }
 
