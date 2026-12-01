@@ -3,6 +3,9 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.490] - 2026-12-01
+- Akaryakıt: başlık "Edenred Dökümü".
+
 ## [2.17.489] - 2026-12-01
 - Giderler: üstteki Tüm Bölümler Excel / Dışa Aktar / Yeni Gider düğmeleri ve Başlangıç–Bitiş tarihleri kaldırıldı; Genel Giderler'e ekleme kendi bölümünde.
 

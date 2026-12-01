@@ -333,7 +333,7 @@ export function ExpensesPage() {
             {/* Akaryakıt: önce Edenred dökümü (kişi kişi), elle "Akaryakıt Ekle" kayıtları en altta (kullanıcı istekleri, 2026-11-30 / 2026-12-01) */}
             {section.key === 'akaryakit' && (
               <div className="mb-6">
-                <h3 className="mb-3 text-base font-semibold">Edenred dökümü — kişi kişi</h3>
+                <h3 className="mb-3 text-base font-semibold">Edenred Dökümü</h3>
                 <EdenredPanel />
               </div>
             )}
