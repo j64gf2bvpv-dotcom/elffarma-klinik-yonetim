@@ -222,7 +222,7 @@ export function EdenredPanel() {
         </Card>
       ) : (
         groups.map((g, gi) => (
-          <PersonCard key={g.name} group={g} index={gi + 1} headers={headers} hasAmount={hasAmount} dayLabel={dayLabel} ownerOf={(p) => plateUser.get(plateKey(p))} />
+          <PersonCard key={g.name} group={g} index={gi + 1} headers={headers} hasAmount={hasAmount} dayLabel={dayLabel} />
         ))
       )}
 
@@ -251,37 +251,18 @@ function PersonCard({
   headers,
   hasAmount,
   dayLabel,
-  ownerOf,
 }: {
   group: PersonGroup
   index: number
   headers: string[]
   hasAmount: boolean
   dayLabel: string
-  /** Plakadan aracı kullanan kişinin adı (Araçlar listesinden) */
-  ownerOf: (plate: string) => string | undefined
 }) {
   // Personel sütunu başlıkta zaten yazıyor, tabloda tekrarlanmaz
   const cols = detectColumns(headers)
-  // Plaka sütunu: önce aracı kullanan kişinin adı soyadı, sonra boşluklu plaka (kullanıcı isteği, 2026-12-01)
-  const plateText = (v: unknown) => {
-    if (!String(v ?? '').trim()) return ''
-    const p = formatPlate(v)
-    const owner = ownerOf(p)
-    return owner ? `${owner} ${p}` : p
-  }
+  // Satırlarda yalnız boşluklu plaka; kişinin adı kartın başlığında (kullanıcı isteği, 2026-12-01: "sadece plaka yazsın")
+  const plateText = (v: unknown) => (String(v ?? '').trim() ? formatPlate(v) : '')
   const show = (v: string | number, i: number) => (i === cols.plate ? plateText(v) : cellDisplay(v, i === cols.date))
-  const plateCell = (v: unknown) => {
-    if (!String(v ?? '').trim()) return ''
-    const p = formatPlate(v)
-    const owner = ownerOf(p)
-    return (
-      <>
-        {owner && <span className="font-medium">{owner} </span>}
-        <span className="whitespace-nowrap">{p}</span>
-      </>
-    )
-  }
   // Kısa sütunlar (plaka, tarih, yakıt tipi, fiyat, miktar, tutar) tek satır; yalnız uzun yazılı sütunlar (istasyon vb.)
   // kelime kelime alt satıra geçer — kelime ortadan bölünmez (kullanıcı isteği, 2026-12-01: "yazılar ezik büzük olmasın")
   const longCols = new Set(
@@ -353,7 +334,7 @@ function PersonCard({
                 <td className="text-center text-muted-foreground tabular-nums">{ri + 1}</td>
                 {shown.map((c) => (
                   <td key={c.i} className={cn(longCols.has(c.i) ? 'whitespace-normal' : 'whitespace-nowrap', c.i === cols.amount && 'text-right font-semibold tabular-nums')}>
-                    {c.i === cols.plate ? plateCell(r.cells[c.i]) : show(r.cells[c.i] ?? '', c.i)}
+                    {show(r.cells[c.i] ?? '', c.i)}
                   </td>
                 ))}
               </tr>
