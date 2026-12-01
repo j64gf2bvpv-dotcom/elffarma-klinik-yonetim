@@ -112,3 +112,13 @@ export function cellDisplay(v: string | number, isDate: boolean): string {
   if (typeof v === 'number') return v.toLocaleString('tr-TR', { maximumFractionDigits: 2 })
   return v
 }
+
+/**
+ * Plakayı "06 MVH 348" düzenine getirir: il kodu, harfler, rakamlar arası birer boşluk (kullanıcı isteği, 2026-12-01).
+ * Tanınmayan yazımlar olduğu gibi (büyük harfle) bırakılır.
+ */
+export function formatPlate(p: unknown): string {
+  const raw = String(p ?? '').replace(/[\s-]+/g, '').toLocaleUpperCase('tr-TR')
+  const m = raw.match(/^(\d{2})([A-ZÇĞİÖŞÜ]{1,3})(\d{2,5})$/)
+  return m ? `${m[1]} ${m[2]} ${m[3]}` : String(p ?? '').trim().toLocaleUpperCase('tr-TR')
+}

@@ -21,6 +21,7 @@ import {
   detectColumns,
   extractTable,
   fetchEdenredStatements,
+  formatPlate,
   trNumber,
 } from '@/features/vehicles/edenred'
 import type { EdenredStatement } from '@/types/database'
@@ -106,7 +107,7 @@ export function EdenredPanel() {
       if (cols.date >= 0) hasDate = true
       for (const cells of s.rows) {
         if (onlyDay && cols.date >= 0 && cellDate(cells[cols.date]) !== date) continue
-        const plate = cols.plate >= 0 ? String(cells[cols.plate] ?? '').trim() : ''
+        const plate = cols.plate >= 0 && String(cells[cols.plate] ?? '').trim() ? formatPlate(cells[cols.plate]) : ''
         const name =
           (cols.person >= 0 && String(cells[cols.person] ?? '').trim()) ||
           (plate && plateUser.get(plateKey(plate))) ||
@@ -198,7 +199,9 @@ export function EdenredPanel() {
           </p>
         </Card>
       ) : (
-        groups.map((g, gi) => <PersonCard key={g.name} group={g} index={gi + 1} headers={headers} hasAmount={hasAmount} dayLabel={dayLabel} />)
+        groups.map((g, gi) => (
+          <PersonCard key={g.name} group={g} index={gi + 1} headers={headers} hasAmount={hasAmount} dayLabel={dayLabel} ownerOf={(p) => plateUser.get(plateKey(p))} />
+        ))
       )}
 
       {dialog}
@@ -220,19 +223,48 @@ function Summary({ icon: Icon, label, value }: { icon: React.ElementType; label:
   )
 }
 
-function PersonCard({ group, index, headers, hasAmount, dayLabel }: { group: PersonGroup; index: number; headers: string[]; hasAmount: boolean; dayLabel: string }) {
+function PersonCard({
+  group,
+  index,
+  headers,
+  hasAmount,
+  dayLabel,
+  ownerOf,
+}: {
+  group: PersonGroup
+  index: number
+  headers: string[]
+  hasAmount: boolean
+  dayLabel: string
+  /** Plakadan aracı kullanan kişinin adı (Araçlar listesinden) */
+  ownerOf: (plate: string) => string | undefined
+}) {
   // Personel sütunu başlıkta zaten yazıyor, tabloda tekrarlanmaz
   const cols = detectColumns(headers)
+  // Plaka sütunu: önce aracı kullanan kişinin adı soyadı, sonra boşluklu plaka (kullanıcı isteği, 2026-12-01)
+  const plateText = (v: unknown) => {
+    if (!String(v ?? '').trim()) return ''
+    const p = formatPlate(v)
+    const owner = ownerOf(p)
+    return owner ? `${owner} ${p}` : p
+  }
+  const show = (v: string | number, i: number) => (i === cols.plate ? plateText(v) : cellDisplay(v, i === cols.date))
+  const nameIsPlate = group.plates.length === 1 && group.name === group.plates[0]
   const shown = headers.map((h, i) => ({ h, i })).filter((c) => c.i !== cols.person)
   return (
     <Card className="gap-0 overflow-hidden py-0 shadow-md">
       <div className="flex flex-wrap items-center gap-3 border-b bg-gradient-to-r from-primary/12 to-transparent px-4 py-3">
         <span className="grid size-8 place-items-center rounded-full bg-primary text-sm font-bold text-primary-foreground">{index}</span>
         <div className="min-w-0">
-          <p className="font-semibold">{group.name}</p>
-          <p className="text-xs text-muted-foreground">
-            {group.rows.length} işlem{group.plates.length ? ` · ${group.plates.join(', ')}` : ''}
+          <p className="flex flex-wrap items-center gap-2 font-semibold">
+            {nameIsPlate ? <span className="text-muted-foreground">Araç kaydı bulunamadı</span> : group.name}
+            {group.plates.map((p) => (
+              <span key={p} className="rounded-md border border-foreground/20 bg-background px-2 py-0.5 font-mono text-sm tracking-wider">
+                {p}
+              </span>
+            ))}
           </p>
+          <p className="text-xs text-muted-foreground">{group.rows.length} işlem</p>
         </div>
         <div className="ml-auto flex items-center gap-2">
           {hasAmount && <span className="rounded-full bg-primary/10 px-3 py-1 text-sm font-semibold text-primary tabular-nums">{money(group.total)}</span>}
@@ -241,7 +273,7 @@ function PersonCard({ group, index, headers, hasAmount, dayLabel }: { group: Per
             filename={`edenred-${group.name}-${dayLabel}`}
             rows={group.rows}
             triggerSize="sm"
-            columns={headers.map((h, i) => ({ header: h, value: (r) => cellDisplay(r.cells[i] ?? '', i === cols.date) }))}
+            columns={headers.map((h, i) => ({ header: h, value: (r) => show(r.cells[i] ?? '', i) }))}
           />
         </div>
       </div>
@@ -263,7 +295,7 @@ function PersonCard({ group, index, headers, hasAmount, dayLabel }: { group: Per
                 <td className="text-center text-muted-foreground tabular-nums">{ri + 1}</td>
                 {shown.map((c) => (
                   <td key={c.i} className={cn('whitespace-nowrap', c.i === cols.amount && 'text-right font-semibold tabular-nums')}>
-                    {cellDisplay(r.cells[c.i] ?? '', c.i === cols.date)}
+                    {show(r.cells[c.i] ?? '', c.i)}
                   </td>
                 ))}
               </tr>
