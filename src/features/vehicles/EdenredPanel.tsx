@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
-import { FileSpreadsheet, FileText, IdCard, Pencil, Phone, Receipt, Trash2, Upload, Printer, Users, Wallet, X } from 'lucide-react'
+import { FileSpreadsheet, FileText, Car, IdCard, Pencil, Phone, Receipt, Trash2, Upload, Printer, Users, Wallet, X } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
@@ -203,6 +203,17 @@ export function EdenredPanel() {
     .filter(Boolean)
     .join(' — ')
 
+  // Firma başına araç (plaka) sayısı — Araçlar › Firma; kayıtlı olmayan plakalar "Araç kaydı yok"
+  const firmStats = React.useMemo(() => {
+    const m = new Map<string, string[]>()
+    for (const g of groups)
+      for (const p of g.plates) {
+        const v = plateUser.info(p)?.vehicle.vendor_company?.trim()
+        const firm = v ? v.toLocaleUpperCase('tr-TR').replace(/ — .*$/, '') : 'Araç kaydı yok'
+        m.set(firm, [...(m.get(firm) ?? []), p])
+      }
+    return [...m.entries()].map(([firm, plates]) => ({ firm, plates })).sort((a, b) => (a.firm === 'Araç kaydı yok' ? 1 : b.firm === 'Araç kaydı yok' ? -1 : a.firm.localeCompare(b.firm, 'tr')))
+  }, [groups, plateUser])
   const hasAmount = statements.some((s) => detectColumns(s.headers).amount >= 0)
   const rowCount = groups.reduce((a, g) => a + g.rows.length, 0)
   const grandTotal = groups.reduce((a, g) => a + g.total, 0)
@@ -316,10 +327,45 @@ export function EdenredPanel() {
       )}
 
       {statements.length > 0 && (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-          <Summary icon={Users} label="Personel" value={String(groups.length)} />
-          <Summary icon={Receipt} label="İşlem" value={String(rowCount)} />
-          {hasAmount && <Summary icon={Wallet} label="Toplam tutar" value={money(grandTotal)} />}
+        <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {/* Kartlarda kim hangi plakayı kullanıyor, hangi firmadan kaç araç (kullanıcı isteği, 2026-12-01) */}
+          <Summary icon={Users} label="Personel" value={String(groups.length)}>
+            {groups.map((g) => (
+              <li key={g.name} className="flex items-baseline justify-between gap-2">
+                <span className="min-w-0">{g.plates.length === 1 && g.name === g.plates[0] ? 'Kayıtsız araç' : g.name}</span>
+                <span className="shrink-0 font-mono text-foreground">{g.plates.join(', ')}</span>
+              </li>
+            ))}
+          </Summary>
+          <Summary icon={Car} label="Firma" value={`${firmStats.filter((f) => f.firm !== 'Araç kaydı yok').length} firma · ${firmStats.reduce((a, f) => a + f.plates.length, 0)} araç`}>
+            {firmStats.map((f) => (
+              <li key={f.firm}>
+                <div className="flex items-baseline justify-between gap-2">
+                  <b className="truncate text-foreground">{f.firm}</b>
+                  <span className="shrink-0">{f.plates.length} araç</span>
+                </div>
+                <div className="font-mono">{f.plates.join(', ')}</div>
+              </li>
+            ))}
+          </Summary>
+          <Summary icon={Receipt} label="İşlem" value={String(rowCount)}>
+            {groups.map((g) => (
+              <li key={g.name} className="flex justify-between gap-2">
+                <span className="truncate">{g.plates.join(', ') || g.name}</span>
+                <span className="shrink-0 tabular-nums">{g.rows.length}</span>
+              </li>
+            ))}
+          </Summary>
+          {hasAmount && (
+            <Summary icon={Wallet} label="Toplam tutar" value={money(grandTotal)}>
+              {groups.map((g) => (
+                <li key={g.name} className="flex justify-between gap-2">
+                  <span className="truncate">{g.plates.join(', ') || g.name}</span>
+                  <span className="shrink-0 tabular-nums">{money(g.total)}</span>
+                </li>
+              ))}
+            </Summary>
+          )}
         </div>
       )}
 
@@ -553,16 +599,19 @@ function LicenseDialog({ value, onClose }: { value: DocView | null; onClose: () 
   )
 }
 
-function Summary({ icon: Icon, label, value }: { icon: React.ElementType; label: string; value: string }) {
+function Summary({ icon: Icon, label, value, children }: { icon: React.ElementType; label: string; value: string; children?: React.ReactNode }) {
   return (
-    <Card className="flex-row items-center gap-3 p-4">
-      <span className="grid size-10 place-items-center rounded-full bg-primary/10 text-primary">
-        <Icon className="size-5" />
-      </span>
-      <div>
-        <p className="text-xs text-muted-foreground">{label}</p>
-        <p className="text-lg font-semibold tabular-nums">{value}</p>
+    <Card className="gap-2 p-4">
+      <div className="flex items-center gap-3">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
+          <Icon className="size-5" />
+        </span>
+        <div className="min-w-0">
+          <p className="text-xs text-muted-foreground">{label}</p>
+          <p className="text-lg font-semibold tabular-nums">{value}</p>
+        </div>
       </div>
+      {children && <ul className="space-y-1 border-t pt-2 text-xs text-muted-foreground">{children}</ul>}
     </Card>
   )
 }
