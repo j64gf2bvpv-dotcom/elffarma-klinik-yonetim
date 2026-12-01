@@ -733,9 +733,6 @@ function PersonCard({
               </select>
             )}
           </p>
-          <p className="text-xs text-muted-foreground">
-            {group.rows.length} işlem
-          </p>
           {/* Firma bilgisinin altında yalnız UTTS var / yok — tıklayınca değişir, Araçlar › UTTS ile aynı kayıt
               (kullanıcı isteği, 2026-12-01: "sadece UTTS var ya da yok olarak işaretlensin, sonradan manuel var/yok yapabilelim") */}
           {group.plates.map((p) => {
