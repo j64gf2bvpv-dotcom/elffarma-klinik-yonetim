@@ -33,6 +33,8 @@ import {
   Mail,
   Eye,
   EyeOff,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
@@ -157,7 +159,9 @@ function SidebarNavLink({
   label,
   variant = 'outline',
   strokeWidth = 1.9,
+  collapsed = false,
 }: {
+  collapsed?: boolean
   navId: string
   to: string
   end?: boolean
@@ -171,9 +175,11 @@ function SidebarNavLink({
       id={navId}
       to={to}
       end={end}
+      title={collapsed ? label : undefined}
       className={({ isActive }) =>
         cn(
           'group relative flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm font-medium transition-all duration-200',
+          collapsed && 'justify-center px-0',
           isActive
             ? 'bg-sidebar-accent/60 text-sidebar-accent-foreground shadow-[0_1px_0_rgba(255,255,255,0.15)_inset,0_4px_10px_-2px_rgba(0,0,0,0.4)]'
             : 'text-sidebar-foreground/70 hover:bg-white/5 hover:text-sidebar-foreground',
@@ -201,7 +207,7 @@ function SidebarNavLink({
               fillOpacity={variant === 'bold' ? 0.15 : variant === 'duotone' ? 0.3 : undefined}
             />
           </span>
-          <span className="truncate">{label}</span>
+          <span className={cn('truncate', collapsed && 'sr-only')}>{label}</span>
         </>
       )}
     </NavLink>
@@ -670,6 +676,23 @@ export function AppShell() {
   const saveNavLayoutMutation = useSaveAppSetting<NavLayoutItem[]>('sidebar_nav_layout')
   const updateStaffMutation = useUpdateStaff()
   const [navEditMode, setNavEditMode] = React.useState(false)
+  // Sol menü açılıp kapanabilir; kapalıyken yalnız simgeler görünür, tercih bu bilgisayarda hatırlanır (kullanıcı isteği, 2026-12-01)
+  const [sidebarCollapsed, setSidebarCollapsed] = React.useState(() => {
+    try {
+      return localStorage.getItem('sidebarCollapsed') === '1'
+    } catch {
+      return false
+    }
+  })
+  const toggleSidebar = () => {
+    const next = !sidebarCollapsed
+    setSidebarCollapsed(next)
+    try {
+      localStorage.setItem('sidebarCollapsed', next ? '1' : '0')
+    } catch {
+      /* tarayıcı depolaması kapalıysa yalnız bu oturumda geçerli */
+    }
+  }
   const [draftNavLayout, setDraftNavLayout] = React.useState<NavLayoutItem[] | null>(null)
   const [draftHidden, setDraftHidden] = React.useState<string[] | null>(null)
   const navDragIndexRef = React.useRef<number | null>(null)
@@ -776,16 +799,32 @@ export function AppShell() {
     <PresenceProvider>
     <StaffChatProvider>
     <div className="flex h-screen w-screen overflow-hidden bg-background">
-      <aside className="bg-sidebar text-sidebar-foreground relative flex w-64 shrink-0 flex-col overflow-hidden border-r border-sidebar-border">
+      <aside
+        className={cn(
+          'bg-sidebar text-sidebar-foreground relative flex shrink-0 flex-col overflow-hidden border-r border-sidebar-border transition-[width] duration-200',
+          sidebarCollapsed ? 'w-[4.5rem]' : 'w-64',
+        )}
+      >
         <div
           className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/[0.06] via-transparent to-black/10"
           aria-hidden
         />
         <div className="relative z-10 flex h-16 shrink-0 items-center justify-center border-b border-sidebar-border/60 px-5">
-          <ElffarmaLogo variant="premium" size="sm" />
+          {!sidebarCollapsed && <ElffarmaLogo variant="premium" size="sm" />}
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            title={sidebarCollapsed ? 'Menüyü aç' : 'Menüyü kapat'}
+            className={cn(
+              'flex size-8 items-center justify-center rounded-md text-sidebar-foreground/60 transition-colors hover:bg-white/10 hover:text-sidebar-foreground',
+              !sidebarCollapsed && 'absolute top-1/2 right-2 -translate-y-1/2',
+            )}
+          >
+            {sidebarCollapsed ? <PanelLeftOpen className="size-5" /> : <PanelLeftClose className="size-4" />}
+          </button>
         </div>
 
-        {isAdmin && (
+        {isAdmin && !sidebarCollapsed && (
           <div className="relative z-10 flex items-center justify-end gap-1 px-3 pt-2">
             {!navEditMode ? (
               <button
@@ -833,6 +872,7 @@ export function AppShell() {
                     label={item.label}
                     variant={iconSet.variant}
                     strokeWidth={iconSet.strokeWidth}
+                    collapsed={sidebarCollapsed}
                   />
                 )
               })
@@ -871,6 +911,7 @@ export function AppShell() {
             label={tr.nav.settings}
             variant={iconSet.variant}
             strokeWidth={iconSet.strokeWidth}
+            collapsed={sidebarCollapsed}
           />
         </nav>
 
@@ -878,7 +919,11 @@ export function AppShell() {
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              className="relative z-10 mx-3 mb-2 flex items-center gap-2.5 rounded-lg bg-white/5 px-3 py-2.5 text-left transition-colors hover:bg-white/10"
+              className={cn(
+                'relative z-10 mx-3 mb-2 flex items-center gap-2.5 rounded-lg bg-white/5 px-3 py-2.5 text-left transition-colors hover:bg-white/10',
+                sidebarCollapsed && 'justify-center bg-transparent px-0',
+              )}
+              title={sidebarCollapsed ? staff?.full_name : undefined}
             >
               <Avatar className="size-10 shrink-0">
                 {staff?.avatar_url && <AvatarImage src={staff.avatar_url} alt={staff.full_name} />}
@@ -886,7 +931,7 @@ export function AppShell() {
                   {initials(staff?.full_name || '?')}
                 </AvatarFallback>
               </Avatar>
-              <div className="min-w-0 flex-1">
+              <div className={cn('min-w-0 flex-1', sidebarCollapsed && 'hidden')}>
                 <p className="truncate text-sm font-semibold text-sidebar-foreground">{staff?.full_name}</p>
                 <p className="truncate text-xs text-sidebar-foreground/55">{staff ? tr.staffRole[staff.role] : ''}</p>
                 <p className="mt-0.5 flex items-center gap-1 text-[11px] text-[oklch(0.72_0.16_150)]">
@@ -908,9 +953,9 @@ export function AppShell() {
           </DropdownMenuContent>
         </DropdownMenu>
 
-        <SidebarOnlineList />
+        {!sidebarCollapsed && <SidebarOnlineList />}
 
-        <p className="relative z-10 mx-3 mb-3 text-center text-[10px] text-sidebar-foreground/40">
+        <p className={cn('relative z-10 mx-3 mb-3 text-center text-[10px] text-sidebar-foreground/40', sidebarCollapsed && 'hidden')}>
           © {new Date().getFullYear()} {CLINIC_NAME}
           <br />
           Tüm hakları saklıdır.

@@ -3,6 +3,9 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.496] - 2026-12-01
+- Sol ana menü açılıp kapanabilir: logonun yanındaki düğmeyle yalnız simgeler kalır (üzerine gelince adı görünür); tercih hatırlanır.
+
 ## [2.17.495] - 2026-12-01
 - Edenred: kaydırma çubuğu kaldırıldı, tablolar sayfaya tam sığar (sabit sütunlar, istasyon kelime kelime alt satıra, dar pencerede Birim Fiyat/Miktar gizli). Firma kısa adla tek satır: "ANAKLIOĞLU · Uğur Bey · 0532 …".
 
