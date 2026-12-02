@@ -3,6 +3,9 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.497] - 2026-12-02
+- Edenred: Ruhsat düğmesinin yanında ruhsat belge seri numarası.
+
 ## [2.17.496] - 2026-12-01
 - Sol ana menü açılıp kapanabilir: logonun yanındaki düğmeyle yalnız simgeler kalır (üzerine gelince adı görünür); tercih hatırlanır.
 

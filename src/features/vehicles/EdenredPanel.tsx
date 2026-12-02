@@ -778,6 +778,17 @@ function PersonCard({
                     <IdCard className="size-3.5" /> Ruhsat
                   </Button>
                 )}
+                {/* Ruhsat (belge) seri numarası, Ruhsat düğmesinin yanında (kullanıcı isteği, 2026-12-02) */}
+                {vehicleOf(p) && (
+                  <span className="rounded-md border border-dashed px-2 py-0.5 text-xs font-medium text-muted-foreground" title="Ruhsat belge seri no">
+                    Ruhsat No:{' '}
+                    {vehicleOf(p)!.document_serial ? (
+                      <b className="font-mono text-foreground">{vehicleOf(p)!.document_serial}</b>
+                    ) : (
+                      <span className="italic">girilmedi</span>
+                    )}
+                  </span>
+                )}
                 {/* Ruhsatın yanında aracın alındığı firma (kullanıcı isteği, 2026-12-01) */}
                 {/* Firma adı, altında yetkili kişi ve telefonu (kullanıcı isteği, 2026-12-01: "Google'dan görünmesin, yetkili
                     numarasını firma isminin altına ekle"); kalemle düzenlenir, aynı firmanın bütün araçlarında görünür */}
