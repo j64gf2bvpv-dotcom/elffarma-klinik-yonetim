@@ -34,6 +34,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { HorizontalScroll, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ProductForm } from '@/features/stock/ProductForm'
 import { AttachmentsPanel } from '@/features/attachments/AttachmentsPanel'
+import { IncomingShipmentsPanel } from '@/features/incomingShipments/IncomingShipmentsPanel'
 import { StockMovementDialog } from '@/features/stock/StockMovementDialog'
 import { StockHistoryDialog } from '@/features/stock/StockHistoryDialog'
 import {
@@ -1197,6 +1198,19 @@ function AddCatalogDialog({ existingNames }: { existingNames: string[] }) {
   )
 }
 
+// Sıra: stok → giriş–çıkış ve borçlar → kongre ve doktorlar
+const STOCK_TABS: { value: string; label: string; title: string }[] = [
+  { value: 'products', label: 'Ürünler', title: 'Ürünler' },
+  { value: 'count', label: 'Günlük Sayım', title: 'Günlük Sayım' },
+  { value: 'card', label: 'Stok Kartı', title: 'Stok Kartı' },
+  { value: 'incoming', label: 'Gelen Ürünler', title: 'Ürün Sevkiyatı / Gelen Ürünler' },
+  { value: 'cargo', label: 'Kargo', title: 'Kargo' },
+  { value: 'borc', label: 'Ürün Borçlarımız', title: 'Borçlu Olduğumuz Ürünler' },
+  { value: 'congress', label: 'Kongre', title: 'Kongre / Workshop' },
+  { value: 'hocalar', label: 'Hocalara Verilen', title: 'Kongrede Hocalara Verilen' },
+  { value: 'accounts', label: 'Doktor Hesapları', title: 'Doktor Hesapları' },
+]
+
 export function StockPage() {
   const [search, setSearch] = React.useState('')
   const [brandFilter, setBrandFilter] = React.useState<typeof ALL_BRANDS | BrandLine>(ALL_BRANDS)
@@ -1335,15 +1349,18 @@ export function StockPage() {
       <PageHeader title="Stok" description="Ürün kataloğunu ve stok seviyelerini yönetin" />
 
       <Tabs defaultValue="products">
-        <TabsList className="mb-4">
-          <TabsTrigger value="products">Ürünler</TabsTrigger>
-          <TabsTrigger value="count">Günlük Sayım</TabsTrigger>
-          <TabsTrigger value="card">Stok Kartı</TabsTrigger>
-          <TabsTrigger value="congress">Kongre/Workshop</TabsTrigger>
-          <TabsTrigger value="hocalar">Kongrede Hocalara Verilen</TabsTrigger>
-          <TabsTrigger value="cargo">Kargo</TabsTrigger>
-          <TabsTrigger value="borc">Borçlu Olduğumuz Ürünler</TabsTrigger>
-          <TabsTrigger value="accounts">Doktor Hesapları</TabsTrigger>
+        {/* Tek ince satır: sekmeler adları kadar yer kaplar, kalan boşluğu eşit paylaşır, ad kesilmez; yalnız çok dar
+            pencerede alt satıra geçer (kullanıcı isteği, 2026-12-15: "ince satır olmalı, isimler sığmalı") */}
+        <TabsList className="mb-4 flex w-full flex-wrap gap-0.5">
+          {STOCK_TABS.map(({ value, label, title }, i) => (
+            <React.Fragment key={value}>
+              {/* Sekmeler arası ince dikey çizgi (kullanıcı isteği, 2026-12-15) */}
+              {i > 0 && <span aria-hidden className="bg-border h-4 w-px shrink-0 self-center" />}
+              <TabsTrigger value={value} title={title} className="h-7 flex-auto px-2.5 text-[13px] transition-colors hover:bg-red-500/15 hover:text-red-700 data-[state=active]:hover:bg-foreground data-[state=active]:hover:text-background dark:hover:text-red-300">
+                {label}
+              </TabsTrigger>
+            </React.Fragment>
+          ))}
         </TabsList>
 
         <TabsContent value="products">
@@ -1472,6 +1489,10 @@ export function StockPage() {
 
         <TabsContent value="cargo">
           <CargoPanel />
+        </TabsContent>
+
+        <TabsContent value="incoming">
+          <IncomingShipmentsPanel />
         </TabsContent>
 
         <TabsContent value="borc">

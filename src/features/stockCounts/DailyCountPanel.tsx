@@ -89,9 +89,27 @@ function stockParts(paket: number, flakon: number, kutu: number): string[] {
   )
 }
 
-function baselineLabel(paket: number, flakon: number, kutu = 0): string {
-  const parts = stockParts(paket, flakon, kutu)
-  return parts.length ? parts.join(', ') : '—'
+/**
+ * Beklenen hücresi: her birim kendi satırında — rakam koyu ve hizalı, birim yanında küçük (kullanıcı isteği,
+ * 2026-12-15: "soluk ve karışık, daha sade düzenli şık okunur olmalı"). Hiç yoksa "–".
+ */
+function BaselineCell({ paket, flakon, kutu = 0 }: { paket: number; flakon: number; kutu?: number }) {
+  const rows = [
+    { n: paket, unit: 'Tam Paket' },
+    { n: kutu, unit: 'Küçük Kutu' },
+    { n: flakon, unit: 'Flakon' },
+  ].filter((r) => r.n > 0)
+  if (!rows.length) return <span className="text-muted-foreground">–</span>
+  return (
+    <div className="grid w-fit grid-cols-[auto_auto] items-baseline gap-x-1.5 gap-y-0.5">
+      {rows.map((r) => (
+        <React.Fragment key={r.unit}>
+          <span className="text-foreground text-right font-semibold tabular-nums">{r.n}</span>
+          <span className="text-muted-foreground text-xs whitespace-nowrap">{r.unit}</span>
+        </React.Fragment>
+      ))}
+    </div>
+  )
 }
 
 /** Son Stok: paket ve flakon ikisi de 0 ise "—"; sadece biri 0 olan tarafta o taraf
@@ -134,7 +152,8 @@ function StepButtons({ inputId, value, hint, set }: { inputId: string; value: st
     document.getElementById(inputId)?.focus()
   }
   const cls =
-    'flex h-1/2 w-3.5 items-center justify-center text-foreground/70 hover:bg-muted hover:text-foreground'
+    // Üzerine gelince/tıklanınca şeffaf kırmızı yanar (kullanıcı isteği, 2026-12-15)
+    'flex h-1/2 w-3.5 items-center justify-center text-foreground/70 transition-colors hover:bg-red-500/15 hover:text-red-700 active:bg-red-500/30 active:text-red-700 dark:hover:text-red-300'
   return (
     <div className="absolute inset-y-px right-px flex flex-col overflow-hidden rounded-r-md">
       <button type="button" tabIndex={-1} aria-label="Bir artır" className={cls} onMouseDown={step(1)}>
@@ -298,7 +317,8 @@ function CountItemRow({
       filled && 'border-primary/60 bg-primary/5 font-semibold',
     )
   const readCell = (v: number | null) =>
-    v != null ? <span className="font-semibold tabular-nums">{v}</span> : <span className="text-muted-foreground">—</span>
+    // 0 da "–" görünür (kullanıcı isteği, 2026-12-15: tabloda hiçbir yerde sıfır yazmasın)
+    v != null && v !== 0 ? <span className="font-semibold tabular-nums">{v}</span> : <span className="text-muted-foreground">–</span>
 
   return (
     <TableRow
@@ -307,8 +327,8 @@ function CountItemRow({
       className={cn(isCounted && (diffs.length ? 'bg-warning/5' : 'bg-success/5'))}
     >
       <TableCell className="font-medium break-words whitespace-normal">{item.products.name}</TableCell>
-      <TableCell className="text-muted-foreground whitespace-normal">
-        {baselineLabel(baseline.paket, baseline.flakon, baseline.kutu)}
+      <TableCell className="py-2">
+        <BaselineCell paket={baseline.paket} flakon={baseline.flakon} kutu={baseline.kutu} />
       </TableCell>
       <TableCell className="border-l-2 border-l-primary/30! px-1.5 text-center">
         {readOnly ? (

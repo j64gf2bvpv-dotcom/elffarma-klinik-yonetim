@@ -618,6 +618,9 @@ export function DashboardPage() {
     enabled: aiInsightsVisible,
     staleTime: 15 * 60 * 1000,
     retry: false,
+    // Yapay zekâ sağlayıcısına (ör. kapalı Ollama) ulaşılamazsa kart kendi hata mesajını gösteriyor — genel
+    // "Veri yüklenemedi / Failed to fetch" uyarısı açılışta üstüne binmesin (kullanıcı bildirimi, 2026-12-15)
+    meta: { suppressErrorToast: true },
   })
 
   function startEditing() {

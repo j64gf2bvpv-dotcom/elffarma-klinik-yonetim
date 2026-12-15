@@ -3,6 +3,13 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.498] - 2026-12-15
+- Stok Yönetimi'ne "Gelen Ürünler" (Ürün Sevkiyatı) sekmesi: tedarikçi, irsaliye no, lot/SKT ve beklenen tarihle gelen ürün takibi; "Teslim Alındı" işaretlenince ürün stoğa girer, geri alınırsa düşülür.
+- Stok sekmeleri tek ince satırda, kısa adlar ve aralarında çizgiyle; üzerine gelince şeffaf kırmızı.
+- Sayı kutuları ve tablolarda 0 yerine "–"; kutuya tıklanınca boşalır, yazılan rakam sıfırın yanına eklenmez. Sayım oklarına kırmızı vurgu.
+- Günlük sayımda "Beklenen" sütunu sade: koyu rakam, küçük birim, her birim ayrı satırda.
+- Ana sayfada yapay zekâya ulaşılamayınca çıkan "Veri yüklenemedi" uyarısı kaldırıldı.
+
 ## [2.17.497] - 2026-12-02
 - Edenred: Ruhsat düğmesinin yanında ruhsat belge seri numarası.
 

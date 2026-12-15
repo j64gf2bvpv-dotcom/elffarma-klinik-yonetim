@@ -723,6 +723,28 @@ export interface CargoShipment {
   updated_at: string
 }
 
+export type IncomingShipmentStatus = 'siparis' | 'yolda' | 'teslim_alindi'
+
+export interface IncomingShipment {
+  id: string
+  supplier: string | null
+  waybill_no: string | null
+  product_id: string | null
+  product_name: string
+  quantity: number
+  lot_no: string | null
+  expiry_date: string | null
+  status: IncomingShipmentStatus
+  expected_date: string | null
+  received_at: string | null
+  lot_id: string | null
+  note: string | null
+  reminder_id: string | null
+  created_by: string | null
+  created_at: string
+  updated_at: string
+}
+
 export type TaskStatus = 'bekliyor' | 'devam_ediyor' | 'tamamlandi' | 'iptal'
 export type TaskPriority = 'dusuk' | 'normal' | 'yuksek'
 

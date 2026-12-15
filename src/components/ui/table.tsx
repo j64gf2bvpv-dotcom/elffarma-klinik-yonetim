@@ -225,16 +225,36 @@ function TableHead({ className, ...props }: React.ComponentProps<'th'>) {
   )
 }
 
-function TableCell({ className, ...props }: React.ComponentProps<'td'>) {
+// Sıfır değer: "0", "0,00", "₺0", "0 TL", "%0", "0 Tam Paket"… — "0532 …" gibi 0 ile başlayan sayılar eşleşmez
+const ZERO_TEXT = /^\s*[-+]?\s*(?:₺|\$|€|%)?\s*0(?:[.,]0+)?(?!\d)\s*(?:(?:₺|TL|USD|EUR|€|\$|%)|[A-Za-zÇĞİÖŞÜçğıöşüâî][^\d]*)?\s*$/
+
+/** Hücre yalnız düz yazı/sayıdan oluşuyorsa metnini döndürür (öğe içeriyorsa null — rozet, düğme vb. olduğu gibi kalır) */
+function plainText(children: React.ReactNode): string | null {
+  if (typeof children === 'number' || typeof children === 'string') return String(children)
+  if (Array.isArray(children) && children.every((c) => typeof c === 'number' || typeof c === 'string' || c == null || c === false))
+    return children.filter((c) => c != null && c !== false).join('')
+  return null
+}
+
+/**
+ * Programın hiçbir tablosunda sıfır yazmaz, yerine "–" görünür (kullanıcı isteği, 2026-12-15: "0 olmasın tablonun
+ * hiçbir yerinde - olsun"). Yalnız hücrenin tamamı sıfır değerse uygulanır; hesaplar ve dışa aktarılan dosyalar etkilenmez.
+ */
+function TableCell({ className, children, ...props }: React.ComponentProps<'td'>) {
+  const text = plainText(children)
+  const isZero = text !== null && ZERO_TEXT.test(text)
   return (
     <td
       data-slot="table-cell"
       className={cn(
         'p-3 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0',
+        isZero && 'text-muted-foreground',
         className,
       )}
       {...props}
-    />
+    >
+      {isZero ? '–' : children}
+    </td>
   )
 }
 

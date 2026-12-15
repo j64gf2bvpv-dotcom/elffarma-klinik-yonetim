@@ -13,7 +13,9 @@ export const queryClient = new QueryClient({
       // diye `meta: { suppressErrorToast: true }` ile devre dışı bırakılabiliyor
       // (QA taramasında bulundu, 2026-08-23 — bkz. TeamPerformancePage.tsx).
       if (query.meta?.suppressErrorToast) return
-      toast.error('Veri yüklenemedi', { description: error.message })
+      // Geliştirme modunda hangi sorgunun düştüğü de yazılır (hatanın kaynağını bulmak için)
+      const where = import.meta.env.DEV ? ` [${JSON.stringify(query.queryKey)}]` : ''
+      toast.error('Veri yüklenemedi', { description: error.message + where })
     },
   }),
   defaultOptions: {
