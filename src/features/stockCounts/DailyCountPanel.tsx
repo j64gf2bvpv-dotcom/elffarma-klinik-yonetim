@@ -101,13 +101,17 @@ function BaselineCell({ paket, flakon, kutu = 0 }: { paket: number; flakon: numb
     { n: flakon, unit: 'Flakon' },
   ].filter((r) => r.n > 0)
   if (!rows.length) return <span className="text-muted-foreground">–</span>
+  // Tek satırda "10 Tam Paket - 3 Küçük Kutu" (kullanıcı isteği, 2026-12-16:
+  // "yazılar aşağı düşmesin"); her parça bölünmez, çok dar pencerede ancak
+  // " - " noktasından alt satıra geçer.
   return (
-    <div className="grid w-fit grid-cols-[auto_auto] items-baseline gap-x-1.5 gap-y-0.5">
-      {rows.map((r) => (
-        <React.Fragment key={r.unit}>
-          <span className="text-foreground text-right font-semibold tabular-nums">{r.n}</span>
-          <span className="text-muted-foreground text-xs whitespace-nowrap">{r.unit}</span>
-        </React.Fragment>
+    <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+      {rows.map((r, i) => (
+        <span key={r.unit} className="inline-flex items-baseline gap-1 whitespace-nowrap">
+          {i > 0 && <span className="text-muted-foreground">-</span>}
+          <span className="text-foreground font-semibold tabular-nums">{r.n}</span>
+          <span className="text-muted-foreground text-xs">{r.unit}</span>
+        </span>
       ))}
     </div>
   )
@@ -512,8 +516,8 @@ function CountTableHeader({ prevLabel, dateLabel, editable }: { prevLabel: strin
   return (
     <TableHeader>
       <TableRow>
-        <TableHead rowSpan={2} className="w-[18%] align-bottom">Ürün</TableHead>
-        <TableHead rowSpan={2} className="w-[14%] align-bottom leading-tight whitespace-normal">
+        <TableHead rowSpan={2} className="w-[16%] align-bottom">Ürün</TableHead>
+        <TableHead rowSpan={2} className="w-[20%] align-bottom leading-tight whitespace-normal">
           Beklenen
           <span className="block text-[11px] font-normal normal-case text-muted-foreground">{prevLabel}</span>
         </TableHead>
@@ -521,7 +525,7 @@ function CountTableHeader({ prevLabel, dateLabel, editable }: { prevLabel: strin
           Bugün Sayılan · {dateLabel}
         </TableHead>
         <TableHead rowSpan={2} className="w-[18%] align-bottom">Sonuç</TableHead>
-        <TableHead rowSpan={2} className={cn('align-bottom', editable ? 'w-[18%]' : 'w-[23%]')}>Not</TableHead>
+        <TableHead rowSpan={2} className={cn('align-bottom', editable ? 'w-[14%]' : 'w-[19%]')}>Not</TableHead>
         {editable && <TableHead rowSpan={2} className="w-10 px-1"></TableHead>}
       </TableRow>
       <TableRow>
