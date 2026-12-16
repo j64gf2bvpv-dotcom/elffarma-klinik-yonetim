@@ -463,7 +463,7 @@ function CountTableHeader({ prevLabel, dateLabel, editable }: { prevLabel: strin
       <TableRow>
         <TableHead rowSpan={2} className="w-[16%] align-bottom">Ürün</TableHead>
         <TableHead colSpan={3} className="text-center leading-tight whitespace-normal">
-          Beklenen
+          En Son Sayım
           <span className="block text-[11px] font-normal normal-case text-muted-foreground">{prevLabel}</span>
         </TableHead>
         <TableHead colSpan={3} className="border-x-2 border-x-primary/30! bg-primary/10! text-center text-primary">
