@@ -76,6 +76,14 @@ export async function fetchTodayCount(): Promise<StockCount | null> {
     await offlineUpdate('stock_counts', latest.id, { count_date: today }, 'Sayım tarihini bugüne düzeltme')
     return { ...latest, count_date: today }
   }
+  // Yeni gün geldiyse ve en son sayım tamamlanmışsa bugünün sayımı burada
+  // açılır — tamamlama anında YARININ sayımı artık açılmıyor (kullanıcı
+  // raporu, 2026-12-16: "bugün çarşamba, dışa aktarda perşembeyi vermiş").
+  if (latest && latest.status === 'completed' && latest.count_date < today) {
+    // startTodayCount: aynı anda iki bilgisayar açarsa UNIQUE çakışması
+    // yerine var olan bugünkü satırı döner.
+    return startTodayCount()
+  }
   return latest
 }
 
@@ -322,6 +330,8 @@ export async function completeCount(stockCountId: string): Promise<void> {
   // olsun (kullanıcı isteği, 2026-08-24) — gerçek takvim tarihinin ilerlemesi
   // beklenmiyor, bkz. fetchTodayCount'taki "en güncel açık sayım" mantığı.
   const nextDate = addDaysToDateString(currentCount.count_date, 1)
+  // Gelecek tarihli sayım açılmaz — o gün gelince fetchTodayCount açar.
+  if (nextDate > todayDate()) return
   const { data: existingNext, error: existingNextError } = await supabase
     .from('stock_counts')
     .select('id')

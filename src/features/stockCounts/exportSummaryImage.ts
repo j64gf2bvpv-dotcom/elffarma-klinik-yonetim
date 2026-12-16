@@ -6,8 +6,12 @@
 export function exportDailySummaryImage(
   countDateLabel: string,
   stats: { label: string; value: string }[],
-  items: { label: string; value: string }[],
+  items: { label: string; value: string; cols?: string[] }[],
 ) {
+  // Son Stok; Tam Paket / Küçük Kutu / Flakon ayrı sütunlarda, altında sadece
+  // rakamlar (kullanıcı isteği, 2026-12-16). Sütun başlıkları sağa hizalı.
+  const COLS = ['TAM PAKET', 'KÜÇÜK KUTU', 'FLAKON']
+  const colRight = (k: number) => 760 - 32 - (COLS.length - 1 - k) * 120
   const width = 760
   const rowHeight = 30
   const headerHeight = 100
@@ -63,8 +67,8 @@ export function exportDailySummaryImage(
     ctx.fillStyle = '#a8a2b3'
     ctx.font = 'bold 13px "Segoe UI", sans-serif'
     ctx.fillText('ÜRÜN', 32, y)
-    ctx.textAlign = 'right'
-    ctx.fillText('SON STOK', width - 32, y)
+    ctx.textAlign = 'center'
+    COLS.forEach((c, k) => ctx.fillText(c, colRight(k) - 50, y))
     ctx.textAlign = 'left'
     y += itemsHeaderHeight
 
@@ -72,8 +76,17 @@ export function exportDailySummaryImage(
       ctx.fillStyle = '#ffffff'
       ctx.font = '15px "Segoe UI", sans-serif'
       ctx.fillText(item.label, 32, y)
-      ctx.textAlign = 'right'
-      ctx.fillText(item.value, width - 32, y)
+      if (item.cols) {
+        ctx.textAlign = 'center'
+        item.cols.forEach((v, k) => {
+          ctx.fillStyle = v === '–' ? '#6f6878' : '#ffffff'
+          ctx.font = v === '–' ? '15px "Segoe UI", sans-serif' : 'bold 15px "Segoe UI", sans-serif'
+          ctx.fillText(v, colRight(k) - 50, y)
+        })
+      } else if (item.value) {
+        ctx.textAlign = 'right'
+        ctx.fillText(item.value, width - 32, y)
+      }
       ctx.textAlign = 'left'
       ctx.strokeStyle = '#25212b'
       ctx.beginPath()

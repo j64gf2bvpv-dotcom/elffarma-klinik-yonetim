@@ -1238,7 +1238,7 @@ export function DailyCountPanel() {
   // "Son stok" = bugün girilen tam sayım varsa o, yoksa taban (önceki sayım)
   // — Sayımı Tamamla sonrası depoya yansıyacak gerçek son değer bu (bkz.
   // completeCount()'taki aynı fark mantığı).
-  function productLine(i: StockCountItemWithProduct): { metrik: string; deger: string | number } {
+  function productLine(i: StockCountItemWithProduct): { metrik: string; deger: string | number; cols?: string[] } {
     // CountItemRow'daki gibi canlı stoktan taban alınır (bkz. oradaki yorum) —
     // Günlük Özet'in "Son Stok" sütunu, sayım tamamlandığında gerçekte
     // uygulanacak değerle (completeCount) tutarlı olsun diye.
@@ -1248,6 +1248,7 @@ export function DailyCountPanel() {
     return {
       metrik: i.products.name,
       deger: finalStockLabel(finalPaket, finalFlakon, finalKutu),
+      cols: [finalPaket, finalKutu, finalFlakon].map((n) => (n > 0 ? String(n) : '–')),
     }
   }
   // "Diğer" (Dermakor/Swiss dışı) ürünler kasıtlı olarak hiçbir yerde
@@ -1260,7 +1261,7 @@ export function DailyCountPanel() {
   // ayrı hesaplanan özet rakamları YOK. Tarih satırı kaldırıldı (kullanıcı
   // isteğiyle, 2026-08-22) — dışa aktarımın kendi başlığında zaten var,
   // burada tekrar yazmak gereksizdi.
-  const summaryRows: { metrik: string; deger: string | number }[] = [
+  const summaryRows: { metrik: string; deger: string | number; cols?: string[] }[] = [
     { metrik: '— DERMAKOR —', deger: '' },
     ...dermakorItems.map(productLine),
     { metrik: '— SWISS —', deger: '' },
@@ -1300,7 +1301,7 @@ export function DailyCountPanel() {
                 exportDailySummaryImage(
                   countDateLabel,
                   [],
-                  summaryRows.map((r) => ({ label: r.metrik, value: String(r.deger) })),
+                  summaryRows.map((r) => ({ label: r.metrik, value: String(r.deger), cols: r.cols })),
                 )
               }
             >

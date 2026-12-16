@@ -3,6 +3,10 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.518] - 2026-12-16
+- Günlük Sayım: sayım tamamlanınca yarının sayımı artık hemen açılmıyor, o gün gelince açılıyor (dışa aktarım yanlış günü göstermiyordu).
+- Günlük Özet PNG'si: Tam Paket / Küçük Kutu / Flakon ayrı sütunlarda, altında rakamlar.
+
 ## [2.17.517] - 2026-12-16
 - Günlük Sayım: En Son Sayım, Bugün Sayılan ve Sonuç bölümlerinin arasına boydan boya kalın ayırıcı çizgi.
 
