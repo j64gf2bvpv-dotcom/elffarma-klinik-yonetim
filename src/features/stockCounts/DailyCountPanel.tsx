@@ -90,33 +90,6 @@ function stockParts(paket: number, flakon: number, kutu: number): string[] {
   )
 }
 
-/**
- * Beklenen hücresi: her birim kendi satırında — rakam koyu ve hizalı, birim yanında küçük (kullanıcı isteği,
- * 2026-12-15: "soluk ve karışık, daha sade düzenli şık okunur olmalı"). Hiç yoksa "–".
- */
-function BaselineCell({ paket, flakon, kutu = 0 }: { paket: number; flakon: number; kutu?: number }) {
-  const rows = [
-    { n: paket, unit: 'Tam Paket' },
-    { n: kutu, unit: 'Küçük Kutu' },
-    { n: flakon, unit: 'Flakon' },
-  ].filter((r) => r.n > 0)
-  if (!rows.length) return <span className="text-muted-foreground">–</span>
-  // Tek satırda "10 Tam Paket - 3 Küçük Kutu" (kullanıcı isteği, 2026-12-16:
-  // "yazılar aşağı düşmesin"); her parça bölünmez, çok dar pencerede ancak
-  // " - " noktasından alt satıra geçer.
-  return (
-    <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-      {rows.map((r, i) => (
-        <span key={r.unit} className="inline-flex items-baseline gap-1 whitespace-nowrap">
-          {i > 0 && <span className="text-muted-foreground">-</span>}
-          <span className="text-foreground font-semibold tabular-nums">{r.n}</span>
-          <span className="text-muted-foreground text-xs">{r.unit}</span>
-        </span>
-      ))}
-    </div>
-  )
-}
-
 /** Son Stok: paket ve flakon ikisi de 0 ise "—"; sadece biri 0 olan tarafta o taraf
  * hiç yazılmaz (kullanıcı isteğiyle, 2026-08-23 — "0 olanlar hiç yazmasın", önceden
  * paket 0 olduğunda tüm hücre "—" oluyor, flakon miktarı hiç görünmüyordu). İkisi
@@ -362,9 +335,12 @@ function CountItemRow({
       className={cn(isCounted && (diffs.length ? 'bg-warning/5' : 'bg-success/5'))}
     >
       <TableCell className="font-medium break-words whitespace-normal">{item.products.name}</TableCell>
-      <TableCell className="py-2">
-        <BaselineCell paket={baseline.paket} flakon={baseline.flakon} kutu={baseline.kutu} />
-      </TableCell>
+      {/* Beklenen: Tam Paket / Küçük Kutu / Flakon ayrı sütunlarda (kullanıcı isteği, 2026-12-16) */}
+      {[baseline.paket, baseline.kutu, baseline.flakon].map((n, i) => (
+        <TableCell key={i} className={cn('px-1 py-2 text-center tabular-nums', i === 0 && 'border-l')}>
+          {n > 0 ? <span className="font-semibold">{n}</span> : <span className="text-muted-foreground">–</span>}
+        </TableCell>
+      ))}
       <TableCell className="border-l-2 border-l-primary/30! px-1.5 text-center">
         {readOnly ? (
           readCell(item.counted_quantity)
@@ -517,7 +493,7 @@ function CountTableHeader({ prevLabel, dateLabel, editable }: { prevLabel: strin
     <TableHeader>
       <TableRow>
         <TableHead rowSpan={2} className="w-[16%] align-bottom">Ürün</TableHead>
-        <TableHead rowSpan={2} className="w-[20%] align-bottom leading-tight whitespace-normal">
+        <TableHead colSpan={3} className="text-center leading-tight whitespace-normal">
           Beklenen
           <span className="block text-[11px] font-normal normal-case text-muted-foreground">{prevLabel}</span>
         </TableHead>
@@ -525,10 +501,13 @@ function CountTableHeader({ prevLabel, dateLabel, editable }: { prevLabel: strin
           Bugün Sayılan · {dateLabel}
         </TableHead>
         <TableHead rowSpan={2} className="w-[18%] align-bottom">Sonuç</TableHead>
-        <TableHead rowSpan={2} className={cn('align-bottom', editable ? 'w-[14%]' : 'w-[19%]')}>Not</TableHead>
+        <TableHead rowSpan={2} className={cn('align-bottom', editable ? 'w-[13%]' : 'w-[18%]')}>Not</TableHead>
         {editable && <TableHead rowSpan={2} className="w-10 px-1"></TableHead>}
       </TableRow>
       <TableRow>
+        <TableHead className="w-[7%] px-1 text-center leading-tight">Tam Paket</TableHead>
+        <TableHead className="w-[7%] px-1 text-center leading-tight">Küçük Kutu</TableHead>
+        <TableHead className="w-[7%] px-1 text-center leading-tight">Flakon</TableHead>
         <TableHead className="w-[9%] border-l-2 border-l-primary/30! px-1 text-center leading-tight">Tam Paket</TableHead>
         <TableHead className="w-[9%] px-1 text-center leading-tight">Küçük Kutu</TableHead>
         <TableHead className="w-[9%] border-r-2 border-r-primary/30! px-1 text-center leading-tight">Flakon</TableHead>
