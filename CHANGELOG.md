@@ -3,6 +3,9 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.503] - 2026-12-16
+- Günlük Sayım Sonuç sütunu: "−4 Tam Paket" yerine "Stoktan çıkış: 4 Tam Paket" / "Stoğa giriş: 13 Tam Paket" yazıyor.
+
 ## [2.17.502] - 2026-12-16
 - Stok ürün tablosu: Kategori, Tam Paket, Küçük Kutu ve Güncel Stok Durumu sütunları genişletildi; yazılar hücre dışına taşmıyor.
 
