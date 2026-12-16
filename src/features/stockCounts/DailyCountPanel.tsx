@@ -329,7 +329,7 @@ function CountItemRow({
           {n > 0 ? <span className="font-semibold">{n}</span> : <span className="text-muted-foreground">–</span>}
         </TableCell>
       ))}
-      <TableCell className="border-l-2 border-l-primary/30! px-1.5 text-center">
+      <TableCell className="border-l-2 border-l-primary/30! px-1.5 text-center bg-red-500/[0.07] dark:bg-red-500/10">
         {readOnly ? (
           readCell(item.counted_quantity)
         ) : (
@@ -355,7 +355,7 @@ function CountItemRow({
           </div>
         )}
       </TableCell>
-      <TableCell className="text-center">
+      <TableCell className="text-center bg-red-500/[0.07] dark:bg-red-500/10">
         {readOnly ? (
           readCell(item.counted_quantity_small_box)
         ) : (
@@ -381,7 +381,7 @@ function CountItemRow({
           </div>
         )}
       </TableCell>
-      <TableCell className="border-r-2 border-r-primary/30! px-1.5 text-center">
+      <TableCell className="border-r-2 border-r-primary/30! px-1.5 text-center bg-red-500/[0.07] dark:bg-red-500/10">
         {readOnly ? (
           readCell(item.counted_quantity_flakon)
         ) : (
@@ -477,9 +477,9 @@ function CountTableHeader({ prevLabel, dateLabel, editable }: { prevLabel: strin
         <TableHead className="w-[7%] px-1 text-center leading-tight">Tam Paket</TableHead>
         <TableHead className="w-[7%] px-1 text-center leading-tight">Küçük Kutu</TableHead>
         <TableHead className="w-[7%] px-1 text-center leading-tight">Flakon</TableHead>
-        <TableHead className="w-[9%] border-l-2 border-l-primary/30! px-1 text-center leading-tight">Tam Paket</TableHead>
-        <TableHead className="w-[9%] px-1 text-center leading-tight">Küçük Kutu</TableHead>
-        <TableHead className="w-[9%] border-r-2 border-r-primary/30! px-1 text-center leading-tight">Flakon</TableHead>
+        <TableHead className="w-[9%] border-l-2 border-l-primary/30! px-1 text-center leading-tight bg-red-500/10!">Tam Paket</TableHead>
+        <TableHead className="w-[9%] px-1 text-center leading-tight bg-red-500/10!">Küçük Kutu</TableHead>
+        <TableHead className="w-[9%] border-r-2 border-r-primary/30! px-1 text-center leading-tight bg-red-500/10!">Flakon</TableHead>
         <TableHead className="w-[7%] px-1 text-center leading-tight">Tam Paket</TableHead>
         <TableHead className="w-[7%] px-1 text-center leading-tight">Küçük Kutu</TableHead>
         <TableHead className="w-[7%] px-1 text-center leading-tight">Flakon</TableHead>
