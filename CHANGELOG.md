@@ -3,6 +3,9 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.501] - 2026-12-16
+- Günlük Sayım: üzerinde çalışılan açık sayımın tarihi takvimin gerisinde kalmışsa otomatik olarak bugüne düzeltiliyor.
+
 ## [2.17.500] - 2026-12-17
 - Sipariş Formu'nda Sipariş Tarihi her açılışta, gün dönünce ve PNG alınırken otomatik olarak bugünün tarihine güncelleniyor.
 

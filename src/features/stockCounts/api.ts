@@ -65,7 +65,18 @@ export async function fetchTodayCount(): Promise<StockCount | null> {
     .limit(1)
     .maybeSingle()
   if (error) throw error
-  return data as StockCount | null
+  const latest = data as StockCount | null
+  // Tarih kendiliğinden düzelsin (kullanıcı isteği, 2026-12-16: "dünkü sayım
+  // 21.10.2026 değil 15.12.2026 — ben unutursam düzelt"): zincir takvimin
+  // GERİSİNDE kalmışsa (en yeni satır hâlâ AÇIK ve tarihi bugünden eski),
+  // üzerinde çalışılan bu sayım bugünün tarihine taşınır. En yeni satır
+  // olduğu için bugüne ait başka satır yoktur → UNIQUE çakışması olmaz.
+  const today = todayDate()
+  if (latest && latest.status === 'open' && latest.count_date < today) {
+    await offlineUpdate('stock_counts', latest.id, { count_date: today }, 'Sayım tarihini bugüne düzeltme')
+    return { ...latest, count_date: today }
+  }
+  return latest
 }
 
 export async function fetchPastCounts(): Promise<StockCount[]> {
