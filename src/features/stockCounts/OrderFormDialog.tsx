@@ -126,12 +126,26 @@ export function OrderFormDialog() {
   const ref = React.useRef<HTMLDivElement>(null)
   const { data: reps = [] } = useSalesReps()
 
+  // Sipariş Tarihi her zaman BUGÜN olmalı (kullanıcı isteği, 2026-12-17:
+  // "güncel tarihi günlük olarak yaz, ben unutursam düzelt") — program gün
+  // boyu/gece açık kalsa bile form her açılışta, açıkken de gün dönünce ve
+  // PNG alınırken bugünün tarihine çekiliyor.
+  const today = () => format(new Date(), 'dd.MM.yyyy')
+  React.useEffect(() => {
+    if (!open) return
+    const sync = () => setF((s) => (s.date === today() ? s : { ...s, date: today() }))
+    sync()
+    const t = window.setInterval(sync, 60_000)
+    return () => window.clearInterval(t)
+  }, [open])
+
   const set = <K extends keyof FormState>(k: K) => (v: FormState[K]) => setF((s) => ({ ...s, [k]: v }))
   const setRow = (i: number, patch: Partial<Row>) =>
     setF((s) => ({ ...s, rows: s.rows.map((r, j) => (j === i ? { ...r, ...patch } : r)) }))
   const total = f.rows.reduce((t, r) => t + num(r.qty) * num(r.price), 0)
 
   async function exportPng() {
+    setF((s) => (s.date === today() ? s : { ...s, date: today() }))
     setExporting(true)
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
     try {
