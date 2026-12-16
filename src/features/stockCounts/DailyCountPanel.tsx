@@ -445,7 +445,7 @@ function CountItemRow({
                 // "−4 Tam Paket" yerine düz anlatım (kullanıcı isteği, 2026-12-16:
                 // "kaç adet düşüldüyse o kadar stoktan çıkış olmuş yazsın").
                 <span key={unit} className={d > 0 ? 'text-success' : 'text-destructive'}>
-                  {d > 0 ? `Stoğa giriş: ${d} ${unit}` : `Stoktan çıkış: ${-d} ${unit}`}
+                  {d > 0 ? `Stoğa ${d} ${unit} giriş` : `Stoktan ${-d} ${unit} çıkış`}
                 </span>
               ))}
             </span>
@@ -938,7 +938,7 @@ function CompletedCountReport({
                       <div className="flex flex-wrap gap-1">
                         {diffs.length
                           ? diffs.map(([d, unit]) => (
-                              <React.Fragment key={unit}>{pill(d > 0 ? `Stoğa giriş: ${d} ${unit}` : `Stoktan çıkış: ${-d} ${unit}`, d > 0 ? 'up' : 'down')}</React.Fragment>
+                              <React.Fragment key={unit}>{pill(d > 0 ? `Stoğa ${d} ${unit} giriş` : `Stoktan ${-d} ${unit} çıkış`, d > 0 ? 'up' : 'down')}</React.Fragment>
                             ))
                           : counted
                             ? pill('✓ Aynı', 'same')

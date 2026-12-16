@@ -3,6 +3,9 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.505] - 2026-12-16
+- Günlük Sayım sonucu "Stoktan 5 Tam Paket çıkış" / "Stoğa 3 Flakon giriş" biçiminde yazıyor.
+
 ## [2.17.504] - 2026-12-16
 - Günlük Sayım Sonuç sütunundan uyarı işareti kaldırıldı; giriş/çıkış yazıları hücreye kelime bölmeden sığıyor.
 
