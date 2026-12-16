@@ -77,7 +77,8 @@ const PAST_GRID =
 
 // Dar pencerede sütunlar birbirine girmesin (2026-11-19): genişlikler yüzde, başlıklar alt satıra kayar, hücre içi sarar
 const COUNT_TABLE_GRID =
-  '[&_th]:whitespace-normal [&_td]:break-words border-collapse border border-border [&_td]:py-1.5 [&_td]:border [&_td]:border-border [&_th]:border [&_th]:border-border [&_th]:bg-muted/40'
+  // Her sütun arasında boydan boya belirgin çizgi (kullanıcı isteği, 2026-12-16)
+  '[&_th]:whitespace-normal [&_td]:break-words border-collapse border border-foreground/20 [&_td]:py-1.5 [&_td]:border [&_td]:border-foreground/20 [&_th]:border [&_th]:border-foreground/20 [&_th]:bg-muted/40'
 
 
 /** "Sistemdeki Miktar" / "Son Sayım" / "O Günkü Stok" gibi taban hücreleri için —
@@ -306,17 +307,6 @@ function CountItemRow({
     [finalFlakon - baseline.flakon, 'Flakon'],
   ].filter(([d]) => d !== 0) as [number, string][]
 
-  // Değişmeyen ürünü tek tıkla onaylama (profesyonel sayım programlarındaki "eşleşiyor" düğmesi —
-  // kullanıcı isteği, 2026-11-18: "ne yaptığımızı çözemiyoruz, anlaşılır olsun")
-  function confirmSame() {
-    setPaketValue(String(item.products.current_quantity))
-    setKutuValue(String(item.products.small_box_quantity ?? 0))
-    setFlakonValue(String(item.products.flakon_quantity))
-    onSavePaket(item.id, item.products.current_quantity)
-    onSaveKutu(item.id, item.products.small_box_quantity ?? 0)
-    onSaveFlakon(item.id, item.products.flakon_quantity)
-  }
-
   const inputCls = (filled: boolean) =>
     cn(
       'h-7 w-full min-w-0 pr-3.5 pl-0.5 text-center text-sm tabular-nums placeholder:text-foreground placeholder:opacity-100 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none',
@@ -421,23 +411,7 @@ function CountItemRow({
           sütunlarda, sadece rakam (kullanıcı isteği, 2026-12-16: "ayrı sütunlar
           halinde yazmalı, sonuçta yazıyla yazmasın"). Sayılmamış satırda üç
           sütun birleşip tek tıkla onay için "Aynı" düğmesi gösteriliyor. */}
-      {!isCounted && !readOnly ? (
-        <TableCell colSpan={3} className="border-l text-center">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-6 px-2 text-xs border-success/40 text-success hover:bg-success/10 hover:text-success"
-            title="Depodaki adet, son sayımla aynı — tek tıkla onayla"
-            onClick={(e) => {
-              e.stopPropagation()
-              confirmSame()
-            }}
-          >
-            <CheckCircle2 className="size-3.5" /> Aynı
-          </Button>
-        </TableCell>
-      ) : (
+      {(
         (
           [
             [finalPaket, baseline.paket],
@@ -450,7 +424,7 @@ function CountItemRow({
             className={cn(
               'px-1 text-center text-[13px] font-semibold tabular-nums',
               i === 0 && 'border-l',
-              n !== b ? 'text-primary' : !isCounted && 'font-normal text-muted-foreground',
+              n !== b && 'text-primary',
             )}
           >
             {n > 0 ? n : <span className="font-normal text-muted-foreground">–</span>}
@@ -1487,7 +1461,7 @@ export function DailyCountPanel() {
           {!isCompleted && (
             <ol className="grid gap-0.5 text-xs text-muted-foreground md:max-w-sm">
               <li><strong className="text-foreground">1.</strong> Depodaki adetleri "Bugün Sayılan" kutularına yazın (gri rakam = sistemdeki adet).</li>
-              <li><strong className="text-foreground">2.</strong> Adet değişmediyse <span className="font-medium text-success">✓ Aynı</span> düğmesine basın.</li>
+              <li><strong className="text-foreground">2.</strong> Adet değişmediyse boş bırakın — Son Stok sütunları mevcut stoğu gösterir.</li>
               <li><strong className="text-foreground">3.</strong> Bitince <strong className="text-foreground">Sayımı Tamamla ve Stoğu Güncelle</strong>.</li>
             </ol>
           )}

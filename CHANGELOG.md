@@ -3,6 +3,9 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.512] - 2026-12-16
+- Günlük Sayım: "Aynı" düğmesi kaldırıldı, Son Stok sütunları her satırda stok rakamını gösteriyor; sütun çizgileri boydan boya belirgin.
+
 ## [2.17.511] - 2026-12-16
 - Günlük Sayım Sonuç (Son Stok) bölümü Tam Paket / Küçük Kutu / Flakon diye üç ayrı sütun, sadece rakam.
 
