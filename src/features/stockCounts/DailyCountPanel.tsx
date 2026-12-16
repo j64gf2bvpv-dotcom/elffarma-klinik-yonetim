@@ -518,6 +518,7 @@ function PastCountRow({
   const setStatus = useSetCountStatus()
   const updateDateMutation = useUpdateCountDate()
   const completeMutation = useCompleteCount()
+  const queryClient = useQueryClient()
   const undoMutation = useUndoCompleteCount()
   const updateItemMutation = useUpdateCountItem(count.id)
   const updateItemFlakonMutation = useUpdateCountItemFlakon(count.id)
@@ -762,7 +763,19 @@ function PastCountRow({
                   />
                 </div>
                 <Button
-                  onClick={() => completeMutation.mutate(count.id)}
+                  onClick={async () => {
+                    // Yazılıp henüz kaydedilmemiş kutu (odak hâlâ içindeyken
+                    // basılınca) tamamlamaya eski rakamla girmesin: önce odak
+                    // bırakılıp bekleyen kayıtların bitmesi bekleniyor
+                    // (kullanıcı raporu, 2026-12-16: 3 küçük kutu sayıldı,
+                    // stoğa 1 işlendi).
+                    ;(document.activeElement as HTMLElement | null)?.blur()
+                    await new Promise((r) => setTimeout(r, 50))
+                    for (let t = 0; t < 100 && queryClient.isMutating() > 0; t++) {
+                      await new Promise((r) => setTimeout(r, 50))
+                    }
+                    completeMutation.mutate(count.id)
+                  }}
                   disabled={completeMutation.isPending}
                 >
                   {completeMutation.isPending && <Loader2 className="animate-spin" />}
