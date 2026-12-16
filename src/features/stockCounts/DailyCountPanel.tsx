@@ -306,7 +306,6 @@ function CountItemRow({
     [finalFlakon - baseline.flakon, 'Flakon'],
   ].filter(([d]) => d !== 0) as [number, string][]
   const outs = diffs.filter(([d]) => d < 0)
-  const hasIns = diffs.some(([d]) => d > 0)
 
   // Değişmeyen ürünü tek tıkla onaylama (profesyonel sayım programlarındaki "eşleşiyor" düğmesi —
   // kullanıcı isteği, 2026-11-18: "ne yaptığımızı çözemiyoruz, anlaşılır olsun")
@@ -425,7 +424,6 @@ function CountItemRow({
             <span className="text-sm text-muted-foreground">Sayılmadı</span>
           ) : (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs text-muted-foreground">Sayılmadı</span>
               <Button
                 type="button"
                 variant="outline"
@@ -443,21 +441,19 @@ function CountItemRow({
           )
         ) : diffs.length === 0 ? (
           <div className="grid gap-0.5">
-            <span className="inline-flex items-center gap-1 text-sm font-medium text-success">
-              <CheckCircle2 className="size-4" /> Değişiklik yok
-            </span>
+            <span className="text-muted-foreground">–</span>
           </div>
         ) : (
           <div className="grid gap-0.5">
             {/* Uyarı işareti yok, her satır kendi satırında, kelime bölmeden sığar (kullanıcı isteği, 2026-12-16) */}
             <span className="grid gap-0.5 text-[13px] leading-snug font-semibold [overflow-wrap:normal] [word-break:normal] whitespace-normal">
+              {/* Sadece ana stok ile sayım arasındaki çıkan adet, rakamla — başka yazı yok (kullanıcı isteği, 2026-12-16) */}
               {outs.map(([d, unit]) => (
-                // "−4 Tam Paket" yerine düz anlatım (kullanıcı isteği, 2026-12-16)
-                <span key={unit} className="text-destructive">
-                  Stoktan {-d} {unit} çıkış
+                <span key={unit} className="whitespace-nowrap text-destructive tabular-nums">
+                  {-d} {unit}
                 </span>
               ))}
-              {hasIns && <span className="text-xs font-medium text-success">Stoğa giriş var · aşağıda listelendi</span>}
+              {outs.length === 0 && <span className="font-normal text-muted-foreground">–</span>}
             </span>
           </div>
         )}
@@ -952,11 +948,8 @@ function CompletedCountReport({
                         {diffs.length
                           ? [
                               ...diffs.filter(([d]) => d < 0).map(([d, unit]) => (
-                                <React.Fragment key={unit}>{pill(`Stoktan ${-d} ${unit} çıkış`, 'down')}</React.Fragment>
+                                <React.Fragment key={unit}>{pill(`${-d} ${unit}`, 'down')}</React.Fragment>
                               )),
-                              ...(diffs.some(([d]) => d > 0)
-                                ? [<span key="in" className="text-xs font-medium text-success">Giriş · aşağıda</span>]
-                                : []),
                             ]
                           : counted
                             ? pill('✓ Aynı', 'same')
