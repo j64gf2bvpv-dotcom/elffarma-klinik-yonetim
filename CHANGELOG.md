@@ -3,6 +3,9 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.523] - 2026-12-16
+- Stok ürün tablosu: takılan animasyon kaldırıldı; yatay kaydırırken sadece ürün görseli ve adı akıcı şekilde solda kalıyor.
+
 ## [2.17.522] - 2026-12-16
 - Stok ürün tablosu: ürün adı/görseli artık sabit değil, yatay kaydırınca tabloyla birlikte kayıp yumuşak animasyonla görünür alana süzülüyor.
 

@@ -794,25 +794,6 @@ function ProductsTable({
   onReorder: (products: Product[]) => void
 }) {
   const dragIndexRef = React.useRef<number | null>(null)
-  // Yatay kaydırma miktarını --sx değişkenine yazar; ilk 4 sütun bu kadar
-  // translateX ile (geçişli) kaydırılır → ürün adı/görseli animasyonla takip eder.
-  const followRef = React.useRef<HTMLDivElement>(null)
-  React.useEffect(() => {
-    const el = followRef.current
-    if (!el) return
-    // Tek katalog görünümünde kaydıran kutu tablonun kendi kabı (içeride),
-    // Tümü görünümünde dıştaki ortak HorizontalScroll (yukarıda).
-    const inner = el.querySelector<HTMLElement>('[data-slot="table-container"]')
-    let scroller: HTMLElement | null =
-      inner && /(auto|scroll)/.test(getComputedStyle(inner).overflowX) ? inner : el.parentElement
-    while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowX)) scroller = scroller.parentElement
-    if (!scroller) return
-    const sc = scroller
-    const update = () => el.style.setProperty('--sx', `${sc.scrollLeft}px`)
-    update()
-    sc.addEventListener('scroll', update, { passive: true })
-    return () => sc.removeEventListener('scroll', update)
-  }, [])
   const allChecked = products.length > 0 && products.every((p) => checkedIds.has(p.id))
 
   function handleDrop(targetIndex: number) {
@@ -828,7 +809,6 @@ function ProductsTable({
   return (
     <Card className={cn(sharedScroll && 'w-max')}>
       <CardContent className="p-0">
-        <div ref={followRef} style={{ '--sx': '0px' } as React.CSSProperties}>
         {/* Dermakor / Swiss tablolarında sütunlar yukarıdan aşağıya hizalı olsun diye
             (kullanıcı isteği, 2026-10-14) sabit genişlikli tablo düzeni — her
             iki tablo aynı PRODUCT_COL_WIDTHS'i kullanır. */}
@@ -840,7 +820,7 @@ function ProductsTable({
           </colgroup>
           <TableHeader>
             {/* Başlıklar şeffaf kırmızı zeminde (kullanıcı isteği, 2026-11-27: "başlık kısımları şeffaf kırmızı şeklinde olmalı") */}
-            <TableRow className="hover:bg-transparent [&>th:nth-child(-n+4)]:relative [&>th:nth-child(-n+4)]:z-10 [&>th:nth-child(-n+4)]:translate-x-(--sx) [&>th:nth-child(-n+4)]:transition-transform [&>th:nth-child(-n+4)]:duration-500 [&>th:nth-child(-n+4)]:ease-out [&>th:nth-child(4)]:shadow-[6px_0_8px_-6px_rgba(0,0,0,0.3)] [&>th:nth-child(-n+4)]:bg-[color-mix(in_oklab,var(--color-primary)_10%,var(--color-card))]! [&>th]:overflow-hidden [&>th]:bg-primary/10 [&>th]:px-2 [&>th]:text-center [&>th]:leading-tight [&>th]:font-bold [&>th]:break-words [&>th]:whitespace-normal [&>th]:text-primary">
+            <TableRow className="hover:bg-transparent [&>th:nth-child(2)]:sticky [&>th:nth-child(2)]:left-0 [&>th:nth-child(2)]:z-10 [&>th:nth-child(4)]:sticky [&>th:nth-child(4)]:left-[60px] [&>th:nth-child(4)]:z-10 [&>th:nth-child(4)]:shadow-[6px_0_8px_-6px_rgba(0,0,0,0.3)] [&>th:nth-child(2)]:bg-[color-mix(in_oklab,var(--color-primary)_10%,var(--color-card))]! [&>th:nth-child(4)]:bg-[color-mix(in_oklab,var(--color-primary)_10%,var(--color-card))]! [&>th]:overflow-hidden [&>th]:bg-primary/10 [&>th]:px-2 [&>th]:text-center [&>th]:leading-tight [&>th]:font-bold [&>th]:break-words [&>th]:whitespace-normal [&>th]:text-primary">
               {/* Sıra numarası — kullanıcı isteği, 2026-08-28: "toplam kaç
                   ürün olduğunu sayılara bakarak anlarım". Katalog başına ayrı
                   bir ProductsTable render edildiği için (bkz. StockPage'in
@@ -904,12 +884,11 @@ function ProductsTable({
                     // Dikey çizgilerle (td border-l) aynı renk ve kalınlıkta alt çizgi —
                     // her hücreye veriliyor ki satır arka planları çizgiyi örtmesin.
                     '[&>td]:border-b [&>td]:border-border [&>td]:px-2 [&>td]:py-1.5',
-                    // No / görsel / seçim / Ürün adı yatay kaydırınca tabloyla birlikte
-                    // kayar, sonra yumuşak bir animasyonla görünür alana geri süzülür
-                    // (kullanıcı isteği, 2026-12-16: "beraber kaysın ama animasyonlu
-                    // güzel geçiş olsun"). --sx = kaydırma miktarı, bkz. followRef.
+                    // Sadece ürün görseli ve adı yatay kaydırırken solda kalır (kullanıcı
+                    // isteği, 2026-12-16: "sadece ürün resmi ve ismi kayarken gelsin");
+                    // No ve seçim kutusu normal kayar. Görsel sütunu 60px → ad left-[60px].
                     // Sütun genişlikleri PRODUCT_COL_WIDTHS ile aynı: 36 / 60 / 32 / 200.
-                    '[&>td:nth-child(-n+4)]:relative [&>td:nth-child(-n+4)]:z-10 [&>td:nth-child(-n+4)]:translate-x-(--sx) [&>td:nth-child(-n+4)]:transition-transform [&>td:nth-child(-n+4)]:duration-500 [&>td:nth-child(-n+4)]:ease-out [&>td:nth-child(4)]:shadow-[6px_0_8px_-6px_rgba(0,0,0,0.3)] [&>td:nth-child(-n+4)]:bg-card',
+                    '[&>td:nth-child(2)]:sticky [&>td:nth-child(2)]:left-0 [&>td:nth-child(2)]:z-10 [&>td:nth-child(4)]:sticky [&>td:nth-child(4)]:left-[60px] [&>td:nth-child(4)]:z-10 [&>td:nth-child(4)]:shadow-[6px_0_8px_-6px_rgba(0,0,0,0.3)] [&>td:nth-child(2)]:bg-card [&>td:nth-child(4)]:bg-card',
                     // Bütün hücrelerde aynı yazı boyutu ve kalınlığı, aynı satır yüksekliği (kullanıcı isteği, 2026-11-27:
                     // "bütün yazı formatları ve boyutları, tablo aralıkları aynı olmalı")
                     '[&>td]:h-16 [&>td]:text-sm [&>td]:font-medium [&>td:not([data-campaign])_*]:text-sm! [&>td_*]:font-medium!',
@@ -920,9 +899,9 @@ function ProductsTable({
                     (isCritical || expiryStatus === 'expired') && product.id !== selectedId && 'bg-destructive/5',
                     // Sabit sütunlar opak olmak zorunda — satırın kritik / seçili rengi onlarda da görünsün
                     (isCritical || expiryStatus === 'expired') && product.id !== selectedId &&
-                      '[&>td:nth-child(-n+4)]:bg-[color-mix(in_oklab,var(--color-destructive)_5%,var(--color-card))]',
+                      '[&>td:nth-child(2)]:bg-[color-mix(in_oklab,var(--color-destructive)_5%,var(--color-card))] [&>td:nth-child(4)]:bg-[color-mix(in_oklab,var(--color-destructive)_5%,var(--color-card))]',
                     product.id === selectedId &&
-                      '[&>td:nth-child(-n+4)]:bg-[color-mix(in_oklab,black_15%,var(--color-card))] dark:[&>td:nth-child(-n+4)]:bg-[color-mix(in_oklab,white_12%,var(--color-card))]',
+                      '[&>td:nth-child(2)]:bg-[color-mix(in_oklab,black_15%,var(--color-card))] [&>td:nth-child(4)]:bg-[color-mix(in_oklab,black_15%,var(--color-card))] dark:[&>td:nth-child(2)]:bg-[color-mix(in_oklab,white_12%,var(--color-card))] dark:[&>td:nth-child(4)]:bg-[color-mix(in_oklab,white_12%,var(--color-card))]',
                   )}
                 >
                   <TableCell className="text-center text-muted-foreground tabular-nums">{index + 1}</TableCell>
@@ -1059,7 +1038,6 @@ function ProductsTable({
             })}
           </TableBody>
         </Table>
-        </div>
       </CardContent>
     </Card>
   )
