@@ -820,7 +820,7 @@ function ProductsTable({
           </colgroup>
           <TableHeader>
             {/* Başlıklar şeffaf kırmızı zeminde (kullanıcı isteği, 2026-11-27: "başlık kısımları şeffaf kırmızı şeklinde olmalı") */}
-            <TableRow className="hover:bg-transparent [&>th]:overflow-hidden [&>th]:bg-primary/10 [&>th]:px-2 [&>th]:text-center [&>th]:leading-tight [&>th]:font-bold [&>th]:break-words [&>th]:whitespace-normal [&>th]:text-primary">
+            <TableRow className="hover:bg-transparent [&>th:nth-child(-n+4)]:sticky [&>th:nth-child(-n+4)]:z-10 [&>th:nth-child(1)]:left-0 [&>th:nth-child(2)]:left-[36px] [&>th:nth-child(3)]:left-[96px] [&>th:nth-child(4)]:left-[128px] [&>th:nth-child(4)]:shadow-[6px_0_8px_-6px_rgba(0,0,0,0.3)] [&>th:nth-child(-n+4)]:bg-[color-mix(in_oklab,var(--color-primary)_10%,var(--color-card))]! [&>th]:overflow-hidden [&>th]:bg-primary/10 [&>th]:px-2 [&>th]:text-center [&>th]:leading-tight [&>th]:font-bold [&>th]:break-words [&>th]:whitespace-normal [&>th]:text-primary">
               {/* Sıra numarası — kullanıcı isteği, 2026-08-28: "toplam kaç
                   ürün olduğunu sayılara bakarak anlarım". Katalog başına ayrı
                   bir ProductsTable render edildiği için (bkz. StockPage'in
@@ -884,6 +884,10 @@ function ProductsTable({
                     // Dikey çizgilerle (td border-l) aynı renk ve kalınlıkta alt çizgi —
                     // her hücreye veriliyor ki satır arka planları çizgiyi örtmesin.
                     '[&>td]:border-b [&>td]:border-border [&>td]:px-2 [&>td]:py-1.5',
+                    // No / görsel / seçim / Ürün adı yatay kaydırırken solda sabit kalır
+                    // (kullanıcı isteği, 2026-12-16: "sona gidince hangi ürün olduğunu anlamıyorum").
+                    // Sütun genişlikleri PRODUCT_COL_WIDTHS ile aynı: 36 / 60 / 32 / 200.
+                    '[&>td:nth-child(-n+4)]:sticky [&>td:nth-child(-n+4)]:z-10 [&>td:nth-child(1)]:left-0 [&>td:nth-child(2)]:left-[36px] [&>td:nth-child(3)]:left-[96px] [&>td:nth-child(4)]:left-[128px] [&>td:nth-child(4)]:shadow-[6px_0_8px_-6px_rgba(0,0,0,0.3)] [&>td:nth-child(-n+4)]:bg-card',
                     // Bütün hücrelerde aynı yazı boyutu ve kalınlığı, aynı satır yüksekliği (kullanıcı isteği, 2026-11-27:
                     // "bütün yazı formatları ve boyutları, tablo aralıkları aynı olmalı")
                     '[&>td]:h-16 [&>td]:text-sm [&>td]:font-medium [&>td:not([data-campaign])_*]:text-sm! [&>td_*]:font-medium!',
@@ -892,6 +896,11 @@ function ProductsTable({
                     // koyulaştırması twMerge birleştirmesinde bu renk
                     // tarafından ezilip görünmez oluyordu.
                     (isCritical || expiryStatus === 'expired') && product.id !== selectedId && 'bg-destructive/5',
+                    // Sabit sütunlar opak olmak zorunda — satırın kritik / seçili rengi onlarda da görünsün
+                    (isCritical || expiryStatus === 'expired') && product.id !== selectedId &&
+                      '[&>td:nth-child(-n+4)]:bg-[color-mix(in_oklab,var(--color-destructive)_5%,var(--color-card))]',
+                    product.id === selectedId &&
+                      '[&>td:nth-child(-n+4)]:bg-[color-mix(in_oklab,black_15%,var(--color-card))] dark:[&>td:nth-child(-n+4)]:bg-[color-mix(in_oklab,white_12%,var(--color-card))]',
                   )}
                 >
                   <TableCell className="text-center text-muted-foreground tabular-nums">{index + 1}</TableCell>
