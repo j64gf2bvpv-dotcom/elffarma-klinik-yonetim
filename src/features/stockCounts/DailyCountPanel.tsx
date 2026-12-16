@@ -417,44 +417,46 @@ function CountItemRow({
           </div>
         )}
       </TableCell>
-      <TableCell className="whitespace-normal">
-        {!isCounted ? (
-          readOnly ? (
-            <span className="text-sm text-muted-foreground">Sayılmadı</span>
-          ) : (
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-6 px-2 text-xs border-success/40 text-success hover:bg-success/10 hover:text-success"
-                title="Depodaki adet, son sayımla aynı — tek tıkla onayla"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  confirmSame()
-                }}
-              >
-                <CheckCircle2 className="size-3.5" /> Aynı
-              </Button>
-            </div>
-          )
-        ) : (
-          /* Sonuç = sayım sonrası SON ANA STOK (kullanıcı isteği, 2026-12-16: "sonuç
-             kısmı son ana stok kısmını yansıtmalı") — fark değil, depoda kalan adet. */
-          <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-[13px] font-semibold tabular-nums">
-            {stockParts(finalPaket, finalFlakon, finalKutu).length === 0 ? (
-              <span className="font-normal text-muted-foreground">–</span>
-            ) : (
-              stockParts(finalPaket, finalFlakon, finalKutu).map((part, i) => (
-                <span key={part} className={cn('whitespace-nowrap', diffs.length > 0 ? 'text-primary' : 'text-foreground')}>
-                  {i > 0 && <span className="mr-1.5 font-normal text-muted-foreground">-</span>}
-                  {part}
-                </span>
-              ))
+      {/* Sonuç = sayım sonrası SON ANA STOK, Tam Paket / Küçük Kutu / Flakon ayrı
+          sütunlarda, sadece rakam (kullanıcı isteği, 2026-12-16: "ayrı sütunlar
+          halinde yazmalı, sonuçta yazıyla yazmasın"). Sayılmamış satırda üç
+          sütun birleşip tek tıkla onay için "Aynı" düğmesi gösteriliyor. */}
+      {!isCounted && !readOnly ? (
+        <TableCell colSpan={3} className="border-l text-center">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-6 px-2 text-xs border-success/40 text-success hover:bg-success/10 hover:text-success"
+            title="Depodaki adet, son sayımla aynı — tek tıkla onayla"
+            onClick={(e) => {
+              e.stopPropagation()
+              confirmSame()
+            }}
+          >
+            <CheckCircle2 className="size-3.5" /> Aynı
+          </Button>
+        </TableCell>
+      ) : (
+        (
+          [
+            [finalPaket, baseline.paket],
+            [finalKutu, baseline.kutu],
+            [finalFlakon, baseline.flakon],
+          ] as const
+        ).map(([n, b], i) => (
+          <TableCell
+            key={i}
+            className={cn(
+              'px-1 text-center text-[13px] font-semibold tabular-nums',
+              i === 0 && 'border-l',
+              n !== b ? 'text-primary' : !isCounted && 'font-normal text-muted-foreground',
             )}
-          </div>
-        )}
-      </TableCell>
+          >
+            {n > 0 ? n : <span className="font-normal text-muted-foreground">–</span>}
+          </TableCell>
+        ))
+      )}
       <TableCell>
         <ItemNoteInput item={item} onSave={onSaveNote} />
       </TableCell>
@@ -493,7 +495,7 @@ function CountTableHeader({ prevLabel, dateLabel, editable }: { prevLabel: strin
         <TableHead colSpan={3} className="border-x-2 border-x-primary/30! bg-primary/10! text-center text-primary">
           Bugün Sayılan · {dateLabel}
         </TableHead>
-        <TableHead rowSpan={2} className="w-[18%] align-bottom">Sonuç</TableHead>
+        <TableHead colSpan={3} className="text-center">Sonuç · Son Stok</TableHead>
         <TableHead rowSpan={2} className={cn('align-bottom', editable ? 'w-[13%]' : 'w-[18%]')}>Not</TableHead>
         {editable && <TableHead rowSpan={2} className="w-10 px-1"></TableHead>}
       </TableRow>
@@ -504,6 +506,9 @@ function CountTableHeader({ prevLabel, dateLabel, editable }: { prevLabel: strin
         <TableHead className="w-[9%] border-l-2 border-l-primary/30! px-1 text-center leading-tight">Tam Paket</TableHead>
         <TableHead className="w-[9%] px-1 text-center leading-tight">Küçük Kutu</TableHead>
         <TableHead className="w-[9%] border-r-2 border-r-primary/30! px-1 text-center leading-tight">Flakon</TableHead>
+        <TableHead className="w-[7%] px-1 text-center leading-tight">Tam Paket</TableHead>
+        <TableHead className="w-[7%] px-1 text-center leading-tight">Küçük Kutu</TableHead>
+        <TableHead className="w-[7%] px-1 text-center leading-tight">Flakon</TableHead>
       </TableRow>
     </TableHeader>
   )
