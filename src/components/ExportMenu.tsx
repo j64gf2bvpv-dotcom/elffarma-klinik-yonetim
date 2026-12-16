@@ -71,6 +71,8 @@ export function ExportMenu<T>({ title, filename, columns, rows, triggerLabel = '
     const canvas = await html2canvas(node, {
       backgroundColor: getComputedStyle(document.body).backgroundColor,
       useCORS: true,
+      // Net (piksellenmeyen) PNG için 3 kat çözünürlük (kullanıcı isteği, 2026-12-16)
+      scale: 3,
     })
     canvas.toBlob((blob) => {
       if (!blob) return

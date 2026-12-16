@@ -152,7 +152,7 @@ export function OrderFormDialog() {
       const node = ref.current
       if (!node) return
       const { default: html2canvas } = await import('html2canvas-pro')
-      const canvas = await html2canvas(node, { backgroundColor: '#ffffff', scale: 2 })
+      const canvas = await html2canvas(node, { backgroundColor: '#ffffff', scale: 3 })
       const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/png'))
       if (!blob) return
       const url = URL.createObjectURL(blob)

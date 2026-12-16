@@ -19,11 +19,16 @@ export function exportDailySummaryImage(
   const itemsHeaderHeight = items.length > 0 ? 36 : 0
   const height = headerHeight + statsHeight + itemsHeaderHeight + items.length * rowHeight + 24
 
+  // 3 kat çözünürlükte çiziliyor — 1x'te büyütünce kare kare (pikselli)
+  // görünüyordu (kullanıcı raporu, 2026-12-16: "daha net çıktı versin").
+  const SCALE = 3
   const canvas = document.createElement('canvas')
-  canvas.width = width
-  canvas.height = height
+  canvas.width = width * SCALE
+  canvas.height = height * SCALE
   const ctx = canvas.getContext('2d')
   if (!ctx) return
+  ctx.scale(SCALE, SCALE)
+  ctx.imageSmoothingQuality = 'high'
 
   ctx.fillStyle = '#15121a'
   ctx.fillRect(0, 0, width, height)
