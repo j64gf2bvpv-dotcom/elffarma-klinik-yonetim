@@ -439,8 +439,8 @@ function CountItemRow({
           </div>
         ) : (
           <div className="grid gap-0.5">
-            <span className="inline-flex flex-wrap items-center gap-1 text-sm font-semibold">
-              <AlertTriangle className="size-4 text-warning" />
+            {/* Uyarı işareti yok, her satır kendi satırında, kelime bölmeden sığar (kullanıcı isteği, 2026-12-16) */}
+            <span className="grid gap-0.5 text-[13px] leading-snug font-semibold [overflow-wrap:normal] [word-break:normal] whitespace-normal">
               {diffs.map(([d, unit]) => (
                 // "−4 Tam Paket" yerine düz anlatım (kullanıcı isteği, 2026-12-16:
                 // "kaç adet düşüldüyse o kadar stoktan çıkış olmuş yazsın").
@@ -867,7 +867,7 @@ function CompletedCountReport({
   const pill = (text: string, tone: 'up' | 'down' | 'same') => (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold whitespace-nowrap tabular-nums',
+        'inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold whitespace-normal tabular-nums',
         tone === 'up' && 'bg-success/12 text-success',
         tone === 'down' && 'bg-destructive/10 text-destructive',
         tone === 'same' && 'bg-muted text-muted-foreground',
