@@ -73,8 +73,8 @@ import { useConfirmDialog } from '@/hooks/useConfirmDialog'
  */
 /** Geçmiş Sayımlar listesinin sütunları: Tarih | Durum | Ürünler | Not | İşlemler */
 const PAST_GRID =
-  // Geçmiş Sayımlar tablosu (2026-12-16 yenileme): Tarih+Gün tek sütun, sayılan ürün ilerleme çubuğuyla
-  'grid grid-cols-[2.25rem_minmax(8rem,1.1fr)_minmax(7.5rem,0.9fr)_minmax(8rem,1.3fr)_minmax(5.5rem,0.7fr)_minmax(5rem,1.6fr)_2.75rem] [&>*]:flex [&>*]:min-w-0 [&>*]:items-center [&>*]:border-r [&>*]:border-border/60 [&>*]:px-3 [&>*:last-child]:border-r-0'
+  // Geçmiş Sayımlar tablosu (2026-12-16 yenileme): Tarih+Gün tek sütun; Sayılan Ürün sütunu kullanıcı isteğiyle kaldırıldı
+  'grid grid-cols-[2.25rem_minmax(8rem,1.1fr)_minmax(7.5rem,0.9fr)_minmax(5.5rem,0.7fr)_minmax(5rem,1.6fr)_2.75rem] [&>*]:flex [&>*]:min-w-0 [&>*]:items-center [&>*]:border-r [&>*]:border-border/60 [&>*]:px-3 [&>*:last-child]:border-r-0'
 
 // Dar pencerede sütunlar birbirine girmesin (2026-11-19): genişlikler yüzde, başlıklar alt satıra kayar, hücre içi sarar
 const COUNT_TABLE_GRID =
@@ -612,24 +612,6 @@ function PastCountRow({
             <span className="inline-flex items-center gap-1 rounded-full bg-warning/20 px-2.5 py-0.5 text-xs font-medium text-warning-foreground">
               <AlertTriangle className="size-3.5" /> Yarım kaldı
             </span>
-          )}
-        </div>
-        <div className="gap-2.5 tabular-nums">
-          {stats ? (
-            <>
-              <span className="h-1.5 min-w-8 flex-1 overflow-hidden rounded-full bg-muted">
-                <span
-                  className="block h-full rounded-full bg-primary/70"
-                  style={{ width: `${stats.total ? Math.round((stats.counted / stats.total) * 100) : 0}%` }}
-                />
-              </span>
-              <span className="shrink-0 text-[13px]">
-                <span className="font-semibold">{stats.counted}</span>
-                <span className="text-muted-foreground">/{stats.total}</span>
-              </span>
-            </>
-          ) : (
-            <span className="text-muted-foreground">–</span>
           )}
         </div>
         <div className="justify-center tabular-nums">
@@ -1563,7 +1545,6 @@ export function DailyCountPanel() {
               <span />
               <span>Tarih</span>
               <span>Durum</span>
-              <span>Sayılan Ürün</span>
               <span className="justify-center">Değişen</span>
               <span>Not</span>
               <span />
