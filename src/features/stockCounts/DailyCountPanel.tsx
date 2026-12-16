@@ -61,6 +61,7 @@ import {
   useUpdateCountNotes,
 } from './hooks'
 import { exportDailySummaryImage } from './exportSummaryImage'
+import { OrderFormDialog } from './OrderFormDialog'
 import { todayDate, type CountStats, type StockCountItemWithProduct } from './api'
 import type { StockCount } from '@/types/database'
 import { cn } from '@/lib/utils'
@@ -1297,6 +1298,7 @@ export function DailyCountPanel() {
               <ImageDown /> PNG Olarak Dışa Aktar
             </Button>
             <ResetAllStockDialog affectedCount={resetAffectedCount} />
+            <OrderFormDialog />
             <SaleForm />
           </div>
         </CardHeader>

@@ -3,6 +3,9 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.499] - 2026-12-16
+- Günlük Sayım'a doldurulabilir ELF FARMA Ürün Sipariş Formu eklendi (Sappire Vitapep ve Polyboost Vola dahil); PNG olarak indirilebilir.
+
 ## [2.17.498] - 2026-12-15
 - Stok Yönetimi'ne "Gelen Ürünler" (Ürün Sevkiyatı) sekmesi: tedarikçi, irsaliye no, lot/SKT ve beklenen tarihle gelen ürün takibi; "Teslim Alındı" işaretlenince ürün stoğa girer, geri alınırsa düşülür.
 - Stok sekmeleri tek ince satırda, kısa adlar ve aralarında çizgiyle; üzerine gelince şeffaf kırmızı.
