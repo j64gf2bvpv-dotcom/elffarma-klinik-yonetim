@@ -146,6 +146,13 @@ function StepButtons({ inputId, value, hint, set }: { inputId: string; value: st
   )
 }
 
+/** Bölümler (En Son Sayım / Bugün Sayılan / Sonuç) arasında ince boşluk sütunu
+ * (kullanıcı isteği, 2026-12-16: "sütunlarda çok az aralık koysan daha temiz net olur"). */
+const GAP_CLS = 'w-2 border-y-0! bg-card! p-0! hover:bg-card!'
+function GapCell() {
+  return <TableCell aria-hidden className={GAP_CLS} />
+}
+
 function resolveCounted(baseline: number, counted: number | null): number {
   return counted ?? baseline
 }
@@ -324,12 +331,14 @@ function CountItemRow({
       className={cn(isCounted && (diffs.length ? 'bg-warning/5' : 'bg-success/5'))}
     >
       <TableCell className="font-medium break-words whitespace-normal">{item.products.name}</TableCell>
+      <GapCell />
       {/* Beklenen: Tam Paket / Küçük Kutu / Flakon ayrı sütunlarda (kullanıcı isteği, 2026-12-16) */}
       {[baseline.paket, baseline.kutu, baseline.flakon].map((n, i) => (
         <TableCell key={i} className={cn('bg-slate-500/[0.09] px-1 py-2 text-center tabular-nums dark:bg-slate-400/10', i === 0 && 'border-l-2! border-l-foreground/45!')}>
           {n > 0 ? <span className="font-semibold">{n}</span> : <span className="text-muted-foreground">–</span>}
         </TableCell>
       ))}
+      <GapCell />
       <TableCell className="border-l-2! border-l-foreground/45! px-1.5 text-center">
         {readOnly ? (
           readCell(item.counted_quantity)
@@ -412,6 +421,7 @@ function CountItemRow({
           sütunlarda, sadece rakam (kullanıcı isteği, 2026-12-16: "ayrı sütunlar
           halinde yazmalı, sonuçta yazıyla yazmasın"). Sayılmamış satırda üç
           sütun birleşip tek tıkla onay için "Aynı" düğmesi gösteriliyor. */}
+      <GapCell />
       {(
         (
           [
@@ -464,13 +474,16 @@ function CountTableHeader({ prevLabel, dateLabel, editable }: { prevLabel: strin
     <TableHeader>
       <TableRow>
         <TableHead rowSpan={2} className="w-[16%] align-bottom">Ürün</TableHead>
+        <TableHead rowSpan={2} aria-hidden className={GAP_CLS} />
         <TableHead colSpan={3} className="border-l-2! border-l-foreground/45! bg-slate-500/15! text-center leading-tight whitespace-normal">
           En Son Sayım
           <span className="block text-[11px] font-normal normal-case text-muted-foreground">{prevLabel}</span>
         </TableHead>
+        <TableHead rowSpan={2} aria-hidden className={GAP_CLS} />
         <TableHead colSpan={3} className="border-x-2! border-x-foreground/45! text-center text-primary">
           Bugün Sayılan · {dateLabel}
         </TableHead>
+        <TableHead rowSpan={2} aria-hidden className={GAP_CLS} />
         <TableHead colSpan={3} className="border-x-2! border-x-foreground/45! bg-red-500/10! text-center">Sonuç · Son Stok</TableHead>
         <TableHead rowSpan={2} className={cn('align-bottom', editable ? 'w-[13%]' : 'w-[18%]')}>Not</TableHead>
         {editable && <TableHead rowSpan={2} className="w-10 px-1"></TableHead>}
