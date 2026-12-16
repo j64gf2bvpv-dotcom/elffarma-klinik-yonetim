@@ -3,6 +3,9 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.502] - 2026-12-16
+- Stok ürün tablosu: Kategori, Tam Paket, Küçük Kutu ve Güncel Stok Durumu sütunları genişletildi; yazılar hücre dışına taşmıyor.
+
 ## [2.17.501] - 2026-12-16
 - Günlük Sayım: üzerinde çalışılan açık sayımın tarihi takvimin gerisinde kalmışsa otomatik olarak bugüne düzeltiliyor.
 

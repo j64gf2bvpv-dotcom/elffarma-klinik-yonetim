@@ -766,7 +766,9 @@ function CategoryCell({ product }: { product: Product }) {
  * genişliklerinde, gerçek ürün verisiyle headless Chrome'da ölçülüp doğrulandı.
  */
 // Daha sıkı tablo (kullanıcı isteği, 2026-11-27: "buradaki tabloyu biraz daha küçült, çok geniş")
-const PRODUCT_COL_WIDTHS = [36, 60, 32, 200, 104, 150, 120, 100, 92, 290, 112, 118, 240, 124, 290]
+// Tam Paket / Küçük Kutu / Güncel Stok sütunları rozet ve yazılar hücreden
+// taşmasın diye genişletildi (kullanıcı raporu, 2026-12-16: "yazı tablonun dışına taşıyor").
+const PRODUCT_COL_WIDTHS = [36, 60, 32, 200, 104, 170, 140, 136, 92, 350, 112, 118, 240, 124, 290]
 const PRODUCT_TABLE_WIDTH = PRODUCT_COL_WIDTHS.reduce((a, b) => a + b, 0)
 
 function ProductsTable({
@@ -977,7 +979,7 @@ function ProductsTable({
                     <div className="flex items-center justify-center gap-1.5">
                       <span
                         className={cn(
-                          'w-24 shrink-0 text-right',
+                          'w-28 shrink-0 text-right whitespace-nowrap',
                           isCritical &&
                             product.current_quantity > 0 &&
                             'font-medium text-destructive animate-alert-glow-red',
@@ -986,11 +988,11 @@ function ProductsTable({
                         {product.current_quantity > 0 ? `${product.current_quantity} tam paket` : '—'}
                       </span>
                       <span className="border-border h-4 border-l" />
-                      <span className="w-24 shrink-0 text-center">
+                      <span className="w-28 shrink-0 text-center whitespace-nowrap">
                         {(product.small_box_quantity ?? 0) > 0 ? `${product.small_box_quantity} küçük kutu` : '—'}
                       </span>
                       <span className="border-border h-4 border-l" />
-                      <span className="w-16 shrink-0 text-left">
+                      <span className="w-20 shrink-0 text-left whitespace-nowrap">
                         {product.flakon_quantity > 0 ? `${product.flakon_quantity} flakon` : '—'}
                       </span>
                     </div>
