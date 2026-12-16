@@ -3,6 +3,9 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.515] - 2026-12-16
+- Günlük Sayım: şeffaf kırmızı zemin Bugün Sayılan'dan kaldırıldı, Sonuç · Son Stok sütunlarına verildi.
+
 ## [2.17.514] - 2026-12-16
 - Günlük Sayım: "Beklenen" başlığı "En Son Sayım" olarak değiştirildi.
 
