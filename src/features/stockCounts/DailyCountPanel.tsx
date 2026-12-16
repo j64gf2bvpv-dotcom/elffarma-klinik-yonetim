@@ -73,7 +73,8 @@ import { useConfirmDialog } from '@/hooks/useConfirmDialog'
  */
 /** Geçmiş Sayımlar listesinin sütunları: Tarih | Durum | Ürünler | Not | İşlemler */
 const PAST_GRID =
-  'grid grid-cols-[2rem_minmax(6rem,1fr)_minmax(5rem,0.8fr)_minmax(7rem,1.1fr)_minmax(5rem,0.8fr)_minmax(5rem,0.8fr)_minmax(4rem,1.4fr)_2.75rem] [&>*]:flex [&>*]:min-w-0 [&>*]:items-center [&>*]:border-r [&>*]:border-border/60 [&>*]:px-3 [&>*:last-child]:border-r-0'
+  // Geçmiş Sayımlar tablosu (2026-12-16 yenileme): Tarih+Gün tek sütun, sayılan ürün ilerleme çubuğuyla
+  'grid grid-cols-[2.25rem_minmax(8rem,1.1fr)_minmax(7.5rem,0.9fr)_minmax(8rem,1.3fr)_minmax(5.5rem,0.7fr)_minmax(5rem,1.6fr)_2.75rem] [&>*]:flex [&>*]:min-w-0 [&>*]:items-center [&>*]:border-r [&>*]:border-border/60 [&>*]:px-3 [&>*:last-child]:border-r-0'
 
 // Dar pencerede sütunlar birbirine girmesin (2026-11-19): genişlikler yüzde, başlıklar alt satıra kayar, hücre içi sarar
 const COUNT_TABLE_GRID =
@@ -593,13 +594,15 @@ function PastCountRow({
         tabIndex={0}
         onClick={() => setOpen((v) => !v)}
         onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setOpen((v) => !v))}
-        className={cn(PAST_GRID, 'cursor-pointer text-sm transition-colors hover:bg-accent/50 [&>*]:py-2', open && 'bg-accent/40')}
+        className={cn(PAST_GRID, 'cursor-pointer text-sm transition-colors hover:bg-red-500/[0.06] [&>*]:py-2.5', open && 'bg-red-500/[0.08]')}
       >
         <div className="justify-center">
           <ChevronRight className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')} />
         </div>
-        <div className="font-semibold tabular-nums">{format(d, 'dd.MM.yyyy', { locale: trLocale })}</div>
-        <div className="text-muted-foreground">{format(d, 'EEEE', { locale: trLocale })}</div>
+        <div className="flex-col items-start! justify-center gap-0 leading-tight">
+          <span className="font-semibold tabular-nums">{format(d, 'dd.MM.yyyy', { locale: trLocale })}</span>
+          <span className="text-xs text-muted-foreground">{format(d, 'EEEE', { locale: trLocale })}</span>
+        </div>
         <div>
           {count.status === 'completed' ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-success/15 px-2.5 py-0.5 text-xs font-medium text-success">
@@ -611,21 +614,29 @@ function PastCountRow({
             </span>
           )}
         </div>
-        <div className="justify-end tabular-nums">
+        <div className="gap-2.5 tabular-nums">
           {stats ? (
-            <span>
-              <span className="font-semibold">{stats.counted}</span>
-              <span className="text-muted-foreground"> / {stats.total}</span>
-            </span>
+            <>
+              <span className="h-1.5 min-w-8 flex-1 overflow-hidden rounded-full bg-muted">
+                <span
+                  className="block h-full rounded-full bg-primary/70"
+                  style={{ width: `${stats.total ? Math.round((stats.counted / stats.total) * 100) : 0}%` }}
+                />
+              </span>
+              <span className="shrink-0 text-[13px]">
+                <span className="font-semibold">{stats.counted}</span>
+                <span className="text-muted-foreground">/{stats.total}</span>
+              </span>
+            </>
           ) : (
-            '—'
+            <span className="text-muted-foreground">–</span>
           )}
         </div>
-        <div className="justify-end tabular-nums">
+        <div className="justify-center tabular-nums">
           {stats?.changed ? (
-            <span className="rounded-md bg-warning/20 px-2 py-0.5 text-xs font-semibold text-warning-foreground">{stats.changed}</span>
+            <span className="inline-flex min-w-7 justify-center rounded-full bg-red-500/12 px-2 py-0.5 text-xs font-bold text-red-700 dark:text-red-300">{stats.changed}</span>
           ) : (
-            <span className="text-muted-foreground/50">—</span>
+            <span className="text-muted-foreground">–</span>
           )}
         </div>
         <div className="text-muted-foreground" title={count.notes ?? ''}>
@@ -1548,13 +1559,12 @@ export function DailyCountPanel() {
             <span className="text-xs text-muted-foreground">Ayrıntı için satıra tıklayın</span>
           </CardHeader>
           <div className="mx-4 mb-4 overflow-hidden rounded-lg border">
-            <div className={cn(PAST_GRID, 'border-b bg-muted/60 text-[13px] font-semibold [&>*]:py-2.5')}>
+            <div className={cn(PAST_GRID, 'border-b bg-primary/10 text-xs font-bold tracking-wide text-primary uppercase [&>*]:py-2.5')}>
               <span />
               <span>Tarih</span>
-              <span>Gün</span>
               <span>Durum</span>
-              <span className="justify-end">Sayılan ürün</span>
-              <span className="justify-end">Değişiklik</span>
+              <span>Sayılan Ürün</span>
+              <span className="justify-center">Değişen</span>
               <span>Not</span>
               <span />
             </div>
