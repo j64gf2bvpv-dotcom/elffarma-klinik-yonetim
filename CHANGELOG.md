@@ -3,6 +3,9 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.526] - 2026-12-16
+- Günlük Sayım: En Son Sayım sütunları gri tonlu zeminle ayrıldı, bölümler arası kalın çizgiler gerçekten kalın görünüyor (geçmiş raporda Önceki sütunları da aynı).
+
 ## [2.17.525] - 2026-12-16
 - Geçmiş sayım raporu: Önceki / Sayılan / Fark her biri Tam Paket · Küçük Kutu · Flakon sütunlarına bölündü, hücrelerde sadece rakam.
 

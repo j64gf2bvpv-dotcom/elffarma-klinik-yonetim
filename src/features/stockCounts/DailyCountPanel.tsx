@@ -326,11 +326,11 @@ function CountItemRow({
       <TableCell className="font-medium break-words whitespace-normal">{item.products.name}</TableCell>
       {/* Beklenen: Tam Paket / Küçük Kutu / Flakon ayrı sütunlarda (kullanıcı isteği, 2026-12-16) */}
       {[baseline.paket, baseline.kutu, baseline.flakon].map((n, i) => (
-        <TableCell key={i} className={cn('px-1 py-2 text-center tabular-nums', i === 0 && 'border-l-2 border-l-foreground/45!')}>
+        <TableCell key={i} className={cn('bg-slate-500/[0.09] px-1 py-2 text-center tabular-nums dark:bg-slate-400/10', i === 0 && 'border-l-2! border-l-foreground/45!')}>
           {n > 0 ? <span className="font-semibold">{n}</span> : <span className="text-muted-foreground">–</span>}
         </TableCell>
       ))}
-      <TableCell className="border-l-2 border-l-foreground/45! px-1.5 text-center">
+      <TableCell className="border-l-2! border-l-foreground/45! px-1.5 text-center">
         {readOnly ? (
           readCell(item.counted_quantity)
         ) : (
@@ -382,7 +382,7 @@ function CountItemRow({
           </div>
         )}
       </TableCell>
-      <TableCell className="border-r-2 border-r-foreground/45! px-1.5 text-center">
+      <TableCell className="border-r-2! border-r-foreground/45! px-1.5 text-center">
         {readOnly ? (
           readCell(item.counted_quantity_flakon)
         ) : (
@@ -424,8 +424,8 @@ function CountItemRow({
             key={i}
             className={cn(
               'bg-red-500/[0.07] px-1 text-center text-[13px] font-semibold tabular-nums dark:bg-red-500/10',
-              i === 0 && 'border-l-2 border-l-foreground/45!',
-              i === 2 && 'border-r-2 border-r-foreground/45!',
+              i === 0 && 'border-l-2! border-l-foreground/45!',
+              i === 2 && 'border-r-2! border-r-foreground/45!',
               n !== b && 'text-primary',
             )}
           >
@@ -464,27 +464,27 @@ function CountTableHeader({ prevLabel, dateLabel, editable }: { prevLabel: strin
     <TableHeader>
       <TableRow>
         <TableHead rowSpan={2} className="w-[16%] align-bottom">Ürün</TableHead>
-        <TableHead colSpan={3} className="border-l-2 border-l-foreground/45! text-center leading-tight whitespace-normal">
+        <TableHead colSpan={3} className="border-l-2! border-l-foreground/45! bg-slate-500/15! text-center leading-tight whitespace-normal">
           En Son Sayım
           <span className="block text-[11px] font-normal normal-case text-muted-foreground">{prevLabel}</span>
         </TableHead>
-        <TableHead colSpan={3} className="border-x-2 border-x-foreground/45! text-center text-primary">
+        <TableHead colSpan={3} className="border-x-2! border-x-foreground/45! text-center text-primary">
           Bugün Sayılan · {dateLabel}
         </TableHead>
-        <TableHead colSpan={3} className="border-x-2 border-x-foreground/45! bg-red-500/10! text-center">Sonuç · Son Stok</TableHead>
+        <TableHead colSpan={3} className="border-x-2! border-x-foreground/45! bg-red-500/10! text-center">Sonuç · Son Stok</TableHead>
         <TableHead rowSpan={2} className={cn('align-bottom', editable ? 'w-[13%]' : 'w-[18%]')}>Not</TableHead>
         {editable && <TableHead rowSpan={2} className="w-10 px-1"></TableHead>}
       </TableRow>
       <TableRow>
-        <TableHead className="w-[7%] border-l-2 border-l-foreground/45! px-1 text-center leading-tight">Tam Paket</TableHead>
-        <TableHead className="w-[7%] px-1 text-center leading-tight">Küçük Kutu</TableHead>
-        <TableHead className="w-[7%] px-1 text-center leading-tight">Flakon</TableHead>
-        <TableHead className="w-[9%] border-l-2 border-l-foreground/45! px-1 text-center leading-tight">Tam Paket</TableHead>
+        <TableHead className="w-[7%] border-l-2! border-l-foreground/45! bg-slate-500/15! px-1 text-center leading-tight">Tam Paket</TableHead>
+        <TableHead className="w-[7%] bg-slate-500/15! px-1 text-center leading-tight">Küçük Kutu</TableHead>
+        <TableHead className="w-[7%] bg-slate-500/15! px-1 text-center leading-tight">Flakon</TableHead>
+        <TableHead className="w-[9%] border-l-2! border-l-foreground/45! px-1 text-center leading-tight">Tam Paket</TableHead>
         <TableHead className="w-[9%] px-1 text-center leading-tight">Küçük Kutu</TableHead>
-        <TableHead className="w-[9%] border-r-2 border-r-foreground/45! px-1 text-center leading-tight">Flakon</TableHead>
-        <TableHead className="w-[7%] border-l-2 border-l-foreground/45! px-1 text-center leading-tight bg-red-500/10!">Tam Paket</TableHead>
+        <TableHead className="w-[9%] border-r-2! border-r-foreground/45! px-1 text-center leading-tight">Flakon</TableHead>
+        <TableHead className="w-[7%] border-l-2! border-l-foreground/45! px-1 text-center leading-tight bg-red-500/10!">Tam Paket</TableHead>
         <TableHead className="w-[7%] px-1 text-center leading-tight bg-red-500/10!">Küçük Kutu</TableHead>
-        <TableHead className="w-[7%] border-r-2 border-r-foreground/45! px-1 text-center leading-tight bg-red-500/10!">Flakon</TableHead>
+        <TableHead className="w-[7%] border-r-2! border-r-foreground/45! px-1 text-center leading-tight bg-red-500/10!">Flakon</TableHead>
       </TableRow>
     </TableHeader>
   )
@@ -887,7 +887,7 @@ function CompletedCountReport({
             <thead className="bg-muted/50">
               <tr>
                 <th rowSpan={2} className={cn(th, 'text-left align-bottom')}>Ürün</th>
-                <th colSpan={3} className={cn(th, G)}>
+                <th colSpan={3} className={cn(th, G, 'bg-slate-500/15')}>
                   Önceki <span className="block text-[11px] font-normal text-muted-foreground">{prevLabel}</span>
                 </th>
                 <th colSpan={3} className={cn(th, G)}>
@@ -899,7 +899,7 @@ function CompletedCountReport({
               <tr>
                 {[0, 1, 2].map((grp) =>
                   UNITS.map((u, k) => (
-                    <th key={`${grp}-${u}`} className={cn(th, 'text-[11px] font-medium text-muted-foreground', k === 0 && G, grp === 2 && 'bg-red-500/10')}>
+                    <th key={`${grp}-${u}`} className={cn(th, 'text-[11px] font-medium text-muted-foreground', k === 0 && G, grp === 0 && 'bg-slate-500/15', grp === 2 && 'bg-red-500/10')}>
                       {u}
                     </th>
                   )),
@@ -920,7 +920,7 @@ function CompletedCountReport({
                     <tr key={i.id} className={cn('hover:bg-accent/40', idx % 2 === 1 && 'bg-muted/20')}>
                       <td className={cn(td, 'text-left font-medium break-words')}>{i.products.name}</td>
                       {p3.map((n, k) => (
-                        <td key={`p${k}`} className={cn(td, 'text-muted-foreground', k === 0 && G)}>{num(n)}</td>
+                        <td key={`p${k}`} className={cn(td, 'bg-slate-500/[0.09] text-muted-foreground dark:bg-slate-400/10', k === 0 && G)}>{num(n)}</td>
                       ))}
                       {f3.map((n, k) => (
                         <td key={`f${k}`} className={cn(td, k === 0 && G, !counted && 'opacity-60')}>{num(n)}</td>
