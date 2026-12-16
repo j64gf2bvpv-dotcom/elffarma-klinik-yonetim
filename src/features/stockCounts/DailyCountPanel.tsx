@@ -856,20 +856,14 @@ function CompletedCountReport({
       <span className={cn('rounded px-1.5 text-xs tabular-nums', filter === key ? 'bg-primary text-primary-foreground' : 'bg-muted')}>{n}</span>
     </button>
   )
-  const pill = (text: string, tone: 'up' | 'down' | 'same') => (
-    <span
-      className={cn(
-        'inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold whitespace-normal tabular-nums',
-        tone === 'up' && 'bg-success/12 text-success',
-        tone === 'down' && 'bg-destructive/10 text-destructive',
-        tone === 'same' && 'bg-muted text-muted-foreground',
-      )}
-    >
-      {text}
-    </span>
-  )
-  const th = 'border-r border-border/60 px-4 py-2.5 text-left text-[13px] font-semibold text-foreground last:border-r-0'
-  const td = 'border-r border-border/60 px-4 py-2 align-middle last:border-r-0'
+  // Rapor tablosu (kullanıcı isteği, 2026-12-16: "tam paket küçük kutu sütunu olsun, orada
+  // rakamlar yazsın, yazı şeklinde istemiyorum, düzenli nizami olmalı"): Önceki / Sayılan /
+  // Fark her biri Tam Paket · Küçük Kutu · Flakon alt sütunlarına bölünmüş, hücrelerde sadece rakam.
+  const UNITS = ['Tam Paket', 'Küçük Kutu', 'Flakon'] as const
+  const G = 'border-l-2 border-l-foreground/45'
+  const th = 'border border-foreground/20 px-2 py-2 text-center text-[12px] font-semibold text-foreground leading-tight'
+  const td = 'border border-foreground/20 px-2 py-2 text-center align-middle tabular-nums'
+  const num = (n: number) => (n > 0 ? <span className="font-semibold">{n}</span> : <span className="text-muted-foreground">–</span>)
 
   return (
     <div className="p-4">
@@ -881,69 +875,70 @@ function CompletedCountReport({
       {groups.length === 0 ? (
         <p className="rounded-lg border px-4 py-8 text-center text-sm text-muted-foreground">Bu süzgece uyan ürün yok.</p>
       ) : (
-        <div className="overflow-hidden rounded-lg border">
-          <table className="w-full table-fixed text-sm">
+        <div className="overflow-hidden rounded-lg border border-foreground/20">
+          <table className="w-full table-fixed border-collapse text-sm">
             <colgroup>
-              <col className="w-[25%]" />
-              <col className="w-[19%]" />
-              <col className="w-[19%]" />
               <col className="w-[17%]" />
+              {Array.from({ length: 9 }, (_, k) => (
+                <col key={k} className="w-[7%]" />
+              ))}
               <col className="w-[20%]" />
             </colgroup>
-            <thead className="bg-muted/60">
-              <tr className="border-b">
-                <th className={th}>Ürün</th>
-                <th className={th}>
-                  Önceki <span className="font-normal text-muted-foreground">({prevLabel})</span>
+            <thead className="bg-muted/50">
+              <tr>
+                <th rowSpan={2} className={cn(th, 'text-left align-bottom')}>Ürün</th>
+                <th colSpan={3} className={cn(th, G)}>
+                  Önceki <span className="block text-[11px] font-normal text-muted-foreground">{prevLabel}</span>
                 </th>
-                <th className={th}>
-                  Sayılan <span className="font-normal text-muted-foreground">({dateLabel})</span>
+                <th colSpan={3} className={cn(th, G)}>
+                  Sayılan <span className="block text-[11px] font-normal text-muted-foreground">{dateLabel}</span>
                 </th>
-                <th className={th}>Fark</th>
-                <th className={th}>Not</th>
+                <th colSpan={3} className={cn(th, G, 'bg-red-500/10')}>Fark</th>
+                <th rowSpan={2} className={cn(th, G, 'text-left align-bottom')}>Not</th>
+              </tr>
+              <tr>
+                {[0, 1, 2].map((grp) =>
+                  UNITS.map((u, k) => (
+                    <th key={`${grp}-${u}`} className={cn(th, 'text-[11px] font-medium text-muted-foreground', k === 0 && G, grp === 2 && 'bg-red-500/10')}>
+                      {u}
+                    </th>
+                  )),
+                )}
               </tr>
             </thead>
             {groups.map(([label, g]) => (
               <tbody key={label}>
-                <tr className="border-b bg-primary/5">
-                  <td colSpan={5} className="px-4 py-1.5 text-xs font-bold tracking-wider text-primary">
+                <tr className="bg-primary/5">
+                  <td colSpan={11} className="border border-foreground/20 px-4 py-1.5 text-xs font-bold tracking-wider text-primary">
                     {label} <span className="font-medium text-muted-foreground">· {g.length} ürün</span>
                   </td>
                 </tr>
-                {g.map(({ i, prev, fin, counted, diffs }, idx) => (
-                  <tr key={i.id} className={cn('group border-b last:border-b-0 hover:bg-accent/40', idx % 2 === 1 && 'bg-muted/20')}>
-                    <td className={cn(td, 'font-medium break-words')}>{i.products.name}</td>
-                    <td className={cn(td, 'tabular-nums text-muted-foreground')}>{finalStockLabel(prev.paket, prev.flakon, prev.kutu)}</td>
-                    <td className={cn(td, 'tabular-nums')}>
-                      {counted ? (
-                        <span className="font-semibold">
-                          {!fin.paket && !fin.kutu && !fin.flakon ? '0' : finalStockLabel(fin.paket, fin.flakon, fin.kutu)}
-                        </span>
-                      ) : (
-                        <span className="text-muted-foreground">
-                          {finalStockLabel(fin.paket, fin.flakon, fin.kutu)}{' '}
-                          <span className="ml-1 rounded bg-muted px-1.5 py-0.5 text-[11px]">sayılmadı</span>
-                        </span>
-                      )}
-                    </td>
-                    <td className={td}>
-                      <div className="flex flex-wrap gap-1">
-                        {diffs.length
-                          ? [
-                              ...diffs.filter(([d]) => d < 0).map(([d, unit]) => (
-                                <React.Fragment key={unit}>{pill(`${-d} ${unit}`, 'down')}</React.Fragment>
-                              )),
-                            ]
-                          : counted
-                            ? pill('✓ Aynı', 'same')
-                            : <span className="text-muted-foreground/50">—</span>}
-                      </div>
-                    </td>
-                    <td className={cn(td, 'px-2 py-1')}>
-                      <ItemNoteInput item={i} onSave={onSaveNote} subtle />
-                    </td>
-                  </tr>
-                ))}
+                {g.map(({ i, prev, fin, counted }, idx) => {
+                  const p3 = [prev.paket, prev.kutu, prev.flakon]
+                  const f3 = [fin.paket, fin.kutu, fin.flakon]
+                  return (
+                    <tr key={i.id} className={cn('hover:bg-accent/40', idx % 2 === 1 && 'bg-muted/20')}>
+                      <td className={cn(td, 'text-left font-medium break-words')}>{i.products.name}</td>
+                      {p3.map((n, k) => (
+                        <td key={`p${k}`} className={cn(td, 'text-muted-foreground', k === 0 && G)}>{num(n)}</td>
+                      ))}
+                      {f3.map((n, k) => (
+                        <td key={`f${k}`} className={cn(td, k === 0 && G, !counted && 'opacity-60')}>{num(n)}</td>
+                      ))}
+                      {f3.map((n, k) => {
+                        const d = n - p3[k]
+                        return (
+                          <td key={`d${k}`} className={cn(td, 'bg-red-500/[0.05] font-semibold', k === 0 && G, d < 0 && 'text-destructive', d > 0 && 'text-success')}>
+                            {d === 0 ? <span className="font-normal text-muted-foreground">–</span> : d > 0 ? `+${d}` : -d}
+                          </td>
+                        )
+                      })}
+                      <td className={cn(td, G, 'px-2 py-1 text-left')}>
+                        <ItemNoteInput item={i} onSave={onSaveNote} subtle />
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             ))}
           </table>
