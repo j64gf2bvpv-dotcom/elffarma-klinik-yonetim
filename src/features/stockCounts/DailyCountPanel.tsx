@@ -325,11 +325,11 @@ function CountItemRow({
       <TableCell className="font-medium break-words whitespace-normal">{item.products.name}</TableCell>
       {/* Beklenen: Tam Paket / Küçük Kutu / Flakon ayrı sütunlarda (kullanıcı isteği, 2026-12-16) */}
       {[baseline.paket, baseline.kutu, baseline.flakon].map((n, i) => (
-        <TableCell key={i} className={cn('px-1 py-2 text-center tabular-nums', i === 0 && 'border-l')}>
+        <TableCell key={i} className={cn('px-1 py-2 text-center tabular-nums', i === 0 && 'border-l-2 border-l-foreground/45!')}>
           {n > 0 ? <span className="font-semibold">{n}</span> : <span className="text-muted-foreground">–</span>}
         </TableCell>
       ))}
-      <TableCell className="border-l-2 border-l-primary/30! px-1.5 text-center">
+      <TableCell className="border-l-2 border-l-foreground/45! px-1.5 text-center">
         {readOnly ? (
           readCell(item.counted_quantity)
         ) : (
@@ -381,7 +381,7 @@ function CountItemRow({
           </div>
         )}
       </TableCell>
-      <TableCell className="border-r-2 border-r-primary/30! px-1.5 text-center">
+      <TableCell className="border-r-2 border-r-foreground/45! px-1.5 text-center">
         {readOnly ? (
           readCell(item.counted_quantity_flakon)
         ) : (
@@ -423,7 +423,8 @@ function CountItemRow({
             key={i}
             className={cn(
               'bg-red-500/[0.07] px-1 text-center text-[13px] font-semibold tabular-nums dark:bg-red-500/10',
-              i === 0 && 'border-l',
+              i === 0 && 'border-l-2 border-l-foreground/45!',
+              i === 2 && 'border-r-2 border-r-foreground/45!',
               n !== b && 'text-primary',
             )}
           >
@@ -462,27 +463,27 @@ function CountTableHeader({ prevLabel, dateLabel, editable }: { prevLabel: strin
     <TableHeader>
       <TableRow>
         <TableHead rowSpan={2} className="w-[16%] align-bottom">Ürün</TableHead>
-        <TableHead colSpan={3} className="text-center leading-tight whitespace-normal">
+        <TableHead colSpan={3} className="border-l-2 border-l-foreground/45! text-center leading-tight whitespace-normal">
           En Son Sayım
           <span className="block text-[11px] font-normal normal-case text-muted-foreground">{prevLabel}</span>
         </TableHead>
-        <TableHead colSpan={3} className="border-x-2 border-x-primary/30! text-center text-primary">
+        <TableHead colSpan={3} className="border-x-2 border-x-foreground/45! text-center text-primary">
           Bugün Sayılan · {dateLabel}
         </TableHead>
-        <TableHead colSpan={3} className="bg-red-500/10! text-center">Sonuç · Son Stok</TableHead>
+        <TableHead colSpan={3} className="border-x-2 border-x-foreground/45! bg-red-500/10! text-center">Sonuç · Son Stok</TableHead>
         <TableHead rowSpan={2} className={cn('align-bottom', editable ? 'w-[13%]' : 'w-[18%]')}>Not</TableHead>
         {editable && <TableHead rowSpan={2} className="w-10 px-1"></TableHead>}
       </TableRow>
       <TableRow>
-        <TableHead className="w-[7%] px-1 text-center leading-tight">Tam Paket</TableHead>
+        <TableHead className="w-[7%] border-l-2 border-l-foreground/45! px-1 text-center leading-tight">Tam Paket</TableHead>
         <TableHead className="w-[7%] px-1 text-center leading-tight">Küçük Kutu</TableHead>
         <TableHead className="w-[7%] px-1 text-center leading-tight">Flakon</TableHead>
-        <TableHead className="w-[9%] border-l-2 border-l-primary/30! px-1 text-center leading-tight">Tam Paket</TableHead>
+        <TableHead className="w-[9%] border-l-2 border-l-foreground/45! px-1 text-center leading-tight">Tam Paket</TableHead>
         <TableHead className="w-[9%] px-1 text-center leading-tight">Küçük Kutu</TableHead>
-        <TableHead className="w-[9%] border-r-2 border-r-primary/30! px-1 text-center leading-tight">Flakon</TableHead>
-        <TableHead className="w-[7%] px-1 text-center leading-tight bg-red-500/10!">Tam Paket</TableHead>
+        <TableHead className="w-[9%] border-r-2 border-r-foreground/45! px-1 text-center leading-tight">Flakon</TableHead>
+        <TableHead className="w-[7%] border-l-2 border-l-foreground/45! px-1 text-center leading-tight bg-red-500/10!">Tam Paket</TableHead>
         <TableHead className="w-[7%] px-1 text-center leading-tight bg-red-500/10!">Küçük Kutu</TableHead>
-        <TableHead className="w-[7%] px-1 text-center leading-tight bg-red-500/10!">Flakon</TableHead>
+        <TableHead className="w-[7%] border-r-2 border-r-foreground/45! px-1 text-center leading-tight bg-red-500/10!">Flakon</TableHead>
       </TableRow>
     </TableHeader>
   )
