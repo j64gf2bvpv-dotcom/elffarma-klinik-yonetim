@@ -172,6 +172,34 @@ function resolveCounted(baseline: number, counted: number | null): number {
 }
 
 /**
+ * Günlük sayım esas olarak ÇIKIŞ sayımıdır (kullanıcı isteği, 2026-12-16:
+ * "stoğa giriş ayrı yerde olmalı, genelde hep çıkış olarak sayım olmalı").
+ * Sonuç sütunu sadece çıkışları gösterir; beklenenden fazla sayılan
+ * (stoğa giriş) ürünler tablonun altında bu ayrı bölümde listelenir.
+ */
+type StockInLine = { id: string; name: string; ins: [number, string][] }
+function StockInsBox({ lines, className }: { lines: StockInLine[]; className?: string }) {
+  if (lines.length === 0) return null
+  return (
+    <div className={cn('rounded-lg border border-success/30 bg-success/5', className)}>
+      <div className="border-b border-success/20 px-4 py-2 text-sm font-bold text-success">
+        Stoğa Girişler <span className="font-medium text-muted-foreground">· {lines.length} ürün</span>
+      </div>
+      <ul className="divide-y divide-success/10">
+        {lines.map((l) => (
+          <li key={l.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-4 py-1.5 text-sm">
+            <span className="font-medium">{l.name}</span>
+            <span className="font-semibold text-success">
+              {l.ins.map(([d, unit]) => `Stoğa ${d} ${unit} giriş`).join(' · ')}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+/**
  * Tek satırda hem paket hem flakon sayımı — önceden iki ayrı panelde (Paket
  * Sayımı / Flakon Sayımı) aynı ürün satırları tekrarlanıyordu; kullanıcı
  * kaydırırken hangi ürünün hangi tabloda olduğunu takip etmek zor olduğu için
@@ -300,6 +328,8 @@ function CountItemRow({
     [finalKutu - baseline.kutu, 'Küçük Kutu'],
     [finalFlakon - baseline.flakon, 'Flakon'],
   ].filter(([d]) => d !== 0) as [number, string][]
+  const outs = diffs.filter(([d]) => d < 0)
+  const hasIns = diffs.some(([d]) => d > 0)
 
   // Değişmeyen ürünü tek tıkla onaylama (profesyonel sayım programlarındaki "eşleşiyor" düğmesi —
   // kullanıcı isteği, 2026-11-18: "ne yaptığımızı çözemiyoruz, anlaşılır olsun")
@@ -441,13 +471,13 @@ function CountItemRow({
           <div className="grid gap-0.5">
             {/* Uyarı işareti yok, her satır kendi satırında, kelime bölmeden sığar (kullanıcı isteği, 2026-12-16) */}
             <span className="grid gap-0.5 text-[13px] leading-snug font-semibold [overflow-wrap:normal] [word-break:normal] whitespace-normal">
-              {diffs.map(([d, unit]) => (
-                // "−4 Tam Paket" yerine düz anlatım (kullanıcı isteği, 2026-12-16:
-                // "kaç adet düşüldüyse o kadar stoktan çıkış olmuş yazsın").
-                <span key={unit} className={d > 0 ? 'text-success' : 'text-destructive'}>
-                  {d > 0 ? `Stoğa ${d} ${unit} giriş` : `Stoktan ${-d} ${unit} çıkış`}
+              {outs.map(([d, unit]) => (
+                // "−4 Tam Paket" yerine düz anlatım (kullanıcı isteği, 2026-12-16)
+                <span key={unit} className="text-destructive">
+                  Stoktan {-d} {unit} çıkış
                 </span>
               ))}
+              {hasIns && <span className="text-xs font-medium text-success">Stoğa giriş var · aşağıda listelendi</span>}
             </span>
           </div>
         )}
@@ -937,9 +967,14 @@ function CompletedCountReport({
                     <td className={td}>
                       <div className="flex flex-wrap gap-1">
                         {diffs.length
-                          ? diffs.map(([d, unit]) => (
-                              <React.Fragment key={unit}>{pill(d > 0 ? `Stoğa ${d} ${unit} giriş` : `Stoktan ${-d} ${unit} çıkış`, d > 0 ? 'up' : 'down')}</React.Fragment>
-                            ))
+                          ? [
+                              ...diffs.filter(([d]) => d < 0).map(([d, unit]) => (
+                                <React.Fragment key={unit}>{pill(`Stoktan ${-d} ${unit} çıkış`, 'down')}</React.Fragment>
+                              )),
+                              ...(diffs.some(([d]) => d > 0)
+                                ? [<span key="in" className="text-xs font-medium text-success">Giriş · aşağıda</span>]
+                                : []),
+                            ]
                           : counted
                             ? pill('✓ Aynı', 'same')
                             : <span className="text-muted-foreground/50">—</span>}
@@ -955,6 +990,12 @@ function CompletedCountReport({
           </table>
         </div>
       )}
+      <StockInsBox
+        className="mt-3"
+        lines={rows
+          .map((r) => ({ id: r.i.id, name: r.i.products.name, ins: r.diffs.filter(([d]) => d > 0) }))
+          .filter((l) => l.ins.length > 0)}
+      />
       {filter === 'all' && emptyN > 0 && (
         <button type="button" onClick={() => setShowEmpty((v) => !v)} className="mt-2 text-xs text-muted-foreground hover:text-foreground">
           {showEmpty ? 'Stoğu olmayan ürünleri gizle' : `Stoğu olmayan ${emptyN} ürün gizlendi — göster`}
@@ -1514,6 +1555,22 @@ export function DailyCountPanel() {
               </div>
             ),
           )}
+          <StockInsBox
+            className="mx-4"
+            lines={[...dermakorItems, ...swissItems]
+              .map((i) => {
+                const b = getBaseline(i)
+                const ins = (
+                  [
+                    [resolveCounted(i.products.current_quantity, i.counted_quantity) - b.paket, 'Tam Paket'],
+                    [resolveCounted(i.products.small_box_quantity ?? 0, i.counted_quantity_small_box) - b.kutu, 'Küçük Kutu'],
+                    [resolveCounted(i.products.flakon_quantity, i.counted_quantity_flakon) - b.flakon, 'Flakon'],
+                  ] as [number, string][]
+                ).filter(([d]) => d > 0)
+                return { id: i.id, name: i.products.name, ins }
+              })
+              .filter((l) => l.ins.length > 0)}
+          />
         </CardContent>
       </Card>
 
