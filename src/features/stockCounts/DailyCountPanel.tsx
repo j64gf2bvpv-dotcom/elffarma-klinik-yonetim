@@ -305,7 +305,6 @@ function CountItemRow({
     [finalKutu - baseline.kutu, 'Küçük Kutu'],
     [finalFlakon - baseline.flakon, 'Flakon'],
   ].filter(([d]) => d !== 0) as [number, string][]
-  const outs = diffs.filter(([d]) => d < 0)
 
   // Değişmeyen ürünü tek tıkla onaylama (profesyonel sayım programlarındaki "eşleşiyor" düğmesi —
   // kullanıcı isteği, 2026-11-18: "ne yaptığımızı çözemiyoruz, anlaşılır olsun")
@@ -439,22 +438,20 @@ function CountItemRow({
               </Button>
             </div>
           )
-        ) : diffs.length === 0 ? (
-          <div className="grid gap-0.5">
-            <span className="text-muted-foreground">–</span>
-          </div>
         ) : (
-          <div className="grid gap-0.5">
-            {/* Uyarı işareti yok, her satır kendi satırında, kelime bölmeden sığar (kullanıcı isteği, 2026-12-16) */}
-            <span className="grid gap-0.5 text-[13px] leading-snug font-semibold [overflow-wrap:normal] [word-break:normal] whitespace-normal">
-              {/* Sadece ana stok ile sayım arasındaki çıkan adet, rakamla — başka yazı yok (kullanıcı isteği, 2026-12-16) */}
-              {outs.map(([d, unit]) => (
-                <span key={unit} className="whitespace-nowrap text-destructive tabular-nums">
-                  {-d} {unit}
+          /* Sonuç = sayım sonrası SON ANA STOK (kullanıcı isteği, 2026-12-16: "sonuç
+             kısmı son ana stok kısmını yansıtmalı") — fark değil, depoda kalan adet. */
+          <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-[13px] font-semibold tabular-nums">
+            {stockParts(finalPaket, finalFlakon, finalKutu).length === 0 ? (
+              <span className="font-normal text-muted-foreground">–</span>
+            ) : (
+              stockParts(finalPaket, finalFlakon, finalKutu).map((part, i) => (
+                <span key={part} className={cn('whitespace-nowrap', diffs.length > 0 ? 'text-primary' : 'text-foreground')}>
+                  {i > 0 && <span className="mr-1.5 font-normal text-muted-foreground">-</span>}
+                  {part}
                 </span>
-              ))}
-              {outs.length === 0 && <span className="font-normal text-muted-foreground">–</span>}
-            </span>
+              ))
+            )}
           </div>
         )}
       </TableCell>
