@@ -52,6 +52,7 @@ import { turkeyProvinces } from '@/lib/turkeyProvinces'
 import { RegionProvinceFilter } from '@/features/customers/RegionProvinceFilter'
 import { ALL_PROVINCES, REGION_PREFIX, provinceQuery } from '@/lib/turkeyRegions'
 import type { Customer } from '@/types/database'
+import { ScrollJumpButtons } from '@/components/ScrollJumpButtons'
 
 const ALL_TAGS = '__all_tags__'
 
@@ -252,6 +253,7 @@ export function CustomersPage() {
 
   return (
     <div>
+      <ScrollJumpButtons />
       <PageHeader
         title="Cari Kart"
         description="Doktor profillerini görüntüleyin, ekleyin ve WhatsApp'tan iletişime geçin — bakiye bilgileri Cari Hesap'ta"

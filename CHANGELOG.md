@@ -3,6 +3,9 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.529] - 2026-12-17
+- Cari Kart: sağ kenarda tek tıkla en başa / en sona gitme düğmeleri.
+
 ## [2.17.528] - 2026-12-16
 - Yeniden yayın: v2.17.527'nin macOS derlemesi GitHub'da makine bulamadan iptal oldu; içerik aynı.
 
