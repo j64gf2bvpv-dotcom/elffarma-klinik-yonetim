@@ -28,6 +28,19 @@ export function nameKey(name: string): string {
     .trim()
 }
 
+/**
+ * İsimle eşleştirme sadece ad + soyad gibi en az İKİ kelimelik, gerçek bir
+ * isimde yapılır (kullanıcı raporu, 2026-12-17: "yinelenenler silinmiyor").
+ * Tek kelimelik adlar ("Ahmet", "Aylin" — WhatsApp/rehber aktarımında çok)
+ * farklı kişiler olabilir; "İsim görünmüyor" / "İsimsiz …" gibi yer tutucu
+ * adlar ise yüzlerce FARKLI kişiyi tek gruba toplayıp siliyordu. Bunlar
+ * sadece aynı numarada ise yinelenen sayılır.
+ */
+export function isMatchableName(key: string): boolean {
+  if (!key || /\bisim(siz| gorunmuyor)\b/.test(key)) return false
+  return key.split(' ').filter((w) => w.length >= 2).length >= 2
+}
+
 export function phoneKey(phone: string | null | undefined): string | null {
   if (!phone) return null
   const digits = phone.replace(/\D/g, '')
@@ -79,12 +92,17 @@ export interface DuplicateGroup {
 
 async function linkCounts(ids: string[]): Promise<Map<string, number>> {
   const counts = new Map<string, number>()
+  // id listesi parça parça sorgulanır — yüzlerce id tek istekte adres
+  // satırını aşırı uzatıp sorguyu düşürüyordu (bkz. isMatchableName notu).
+  const CHUNK = 150
   for (const table of LINKED_TABLES) {
-    const { data, error } = await supabase.from(table).select('customer_id').in('customer_id', ids)
-    if (error) throw error
-    for (const row of data ?? []) {
-      const id = (row as { customer_id: string }).customer_id
-      counts.set(id, (counts.get(id) ?? 0) + 1)
+    for (let i = 0; i < ids.length; i += CHUNK) {
+      const { data, error } = await supabase.from(table).select('customer_id').in('customer_id', ids.slice(i, i + CHUNK))
+      if (error) throw error
+      for (const row of data ?? []) {
+        const id = (row as { customer_id: string }).customer_id
+        counts.set(id, (counts.get(id) ?? 0) + 1)
+      }
     }
   }
   return counts
@@ -103,7 +121,7 @@ function groupDuplicates(customers: Customer[]): Customer[][] {
   for (const c of customers) {
     const keys: string[] = []
     const nk = nameKey(c.full_name)
-    if (nk) keys.push(`n:${nk}`)
+    if (isMatchableName(nk)) keys.push(`n:${nk}`)
     for (const p of [c.phone, c.mobile_phone, c.whatsapp_phone]) {
       const k = phoneKey(p)
       if (k) keys.push(`p:${k}`)

@@ -3,6 +3,10 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.530] - 2026-12-17
+- Cari Kart: Yinelenenleri Sil çalışmıyordu (çok sayıda kayıtta sorgu düşüyordu) — parça parça sorguya geçildi. İsimle eşleşme artık sadece ad+soyad için; "İsim görünmüyor", "İsimsiz…" ve tek kelimelik adlar (Ahmet, Aylin…) farklı kişileri birleştirip silmesin diye sadece aynı numarada yinelenen sayılıyor.
+- Cari Kart'taki başa/sona gitme düğmeleri kaldırıldı.
+
 ## [2.17.529] - 2026-12-17
 - Cari Kart: sağ kenarda tek tıkla en başa / en sona gitme düğmeleri.
 

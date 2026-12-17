@@ -40,7 +40,7 @@ import { VcfImportDialog } from '@/features/customers/VcfImportDialog'
 import { LocationFillDialog } from '@/features/customers/LocationFillDialog'
 import { NameCleanupDialog } from '@/features/customers/NameCleanupDialog'
 import { InlineTextCell } from '@/features/customers/InlineCells'
-import { nameKey, phoneKey } from '@/features/customers/dedupe'
+import { nameKey, phoneKey, isMatchableName } from '@/features/customers/dedupe'
 import { DuplicateCleanupDialog } from '@/features/customers/DuplicateCleanupDialog'
 import { BulkWhatsAppDialog } from '@/features/whatsapp/BulkWhatsAppDialog'
 import { detectLocation, trFold, type DetectedLocation } from '@/lib/detectProvince'
@@ -52,7 +52,6 @@ import { turkeyProvinces } from '@/lib/turkeyProvinces'
 import { RegionProvinceFilter } from '@/features/customers/RegionProvinceFilter'
 import { ALL_PROVINCES, REGION_PREFIX, provinceQuery } from '@/lib/turkeyRegions'
 import type { Customer } from '@/types/database'
-import { ScrollJumpButtons } from '@/components/ScrollJumpButtons'
 
 const ALL_TAGS = '__all_tags__'
 
@@ -196,7 +195,7 @@ export function CustomersPage() {
     const phoneOwners = new Map<string, Set<string>>()
     for (const c of everyCustomer) {
       const nk = nameKey(c.full_name)
-      if (nk) nameCount.set(nk, (nameCount.get(nk) ?? 0) + 1)
+      if (isMatchableName(nk)) nameCount.set(nk, (nameCount.get(nk) ?? 0) + 1)
       for (const p of new Set([c.phone, c.mobile_phone, c.whatsapp_phone].map(phoneKey).filter(Boolean) as string[])) {
         if (!phoneOwners.has(p)) phoneOwners.set(p, new Set())
         phoneOwners.get(p)!.add(c.id)
@@ -206,7 +205,7 @@ export function CustomersPage() {
   }, [everyCustomer])
   function duplicateInfo(c: Customer) {
     const nk = nameKey(c.full_name)
-    const name = !!nk && (duplicateKeys.nameCount.get(nk) ?? 0) > 1
+    const name = isMatchableName(nk) && (duplicateKeys.nameCount.get(nk) ?? 0) > 1
     const phone = [c.phone, c.mobile_phone, c.whatsapp_phone]
       .map(phoneKey)
       .some((p) => !!p && (duplicateKeys.phoneOwners.get(p)?.size ?? 0) > 1)
@@ -253,7 +252,6 @@ export function CustomersPage() {
 
   return (
     <div>
-      <ScrollJumpButtons />
       <PageHeader
         title="Cari Kart"
         description="Doktor profillerini görüntüleyin, ekleyin ve WhatsApp'tan iletişime geçin — bakiye bilgileri Cari Hesap'ta"
