@@ -33,11 +33,11 @@ export function nameKey(name: string): string {
  * isimde yapılır (kullanıcı raporu, 2026-12-17: "yinelenenler silinmiyor").
  * Tek kelimelik adlar ("Ahmet", "Aylin" — WhatsApp/rehber aktarımında çok)
  * farklı kişiler olabilir; "İsim görünmüyor" / "İsimsiz …" gibi yer tutucu
- * adlar ise yüzlerce FARKLI kişiyi tek gruba toplayıp siliyordu. Bunlar
+ * adlar ve "Orhan Alan FullFace Katılım" (isimsiz FullFace kişileri) ise yüzlerce FARKLI kişiyi tek gruba toplayıp siliyordu. Bunlar
  * sadece aynı numarada ise yinelenen sayılır.
  */
 export function isMatchableName(key: string): boolean {
-  if (!key || /\bisim(siz| gorunmuyor)\b/.test(key)) return false
+  if (!key || /\bisim(siz| gorunmuyor)\b|fullface katilim/.test(key)) return false
   return key.split(' ').filter((w) => w.length >= 2).length >= 2
 }
 
