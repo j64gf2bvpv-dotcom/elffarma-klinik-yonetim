@@ -99,3 +99,29 @@ export function useDeleteCargoShipments() {
     },
   })
 }
+
+/** Bir alıcının kargosundaki TÜM kalemlerin durumunu birlikte değiştirir — kargo tek paket gider
+ * (kullanıcı isteği, 2026-12-21: "ürünler ayrı ayrı görünmesin, hepsi bir gidiyor"). */
+export function useUpdateCargoStatusMany() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ shipments, status }: { shipments: CargoShipment[]; status: CargoStatus }) => {
+      for (const shipment of shipments) {
+        if (status === shipment.status) continue
+        if (status === 'gonderildi') await markCargoShipped(shipment)
+        else if (shipment.status === 'gonderildi') await revertCargoShipped(shipment, status)
+        else await updateCargoShipmentStatus(shipment.id, status)
+      }
+    },
+    onSuccess: () => {
+      invalidateCargo(queryClient)
+      queryClient.invalidateQueries({ queryKey: ['products'] })
+      toast.success('Kargo durumu güncellendi')
+    },
+    onError: (error: Error) => {
+      invalidateCargo(queryClient)
+      queryClient.invalidateQueries({ queryKey: ['products'] })
+      toast.error('Güncellenemedi', { description: error.message })
+    },
+  })
+}

@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useProducts } from '@/features/stock/hooks'
 import { useConfirmDialog } from '@/hooks/useConfirmDialog'
 import { CargoForm, EditCargoDialog } from './CargoForm'
-import { useCargoShipments, useUpdateCargoStatus, useDeleteCargoShipment, useDeleteCargoShipments } from './hooks'
+import { useCargoShipments, useUpdateCargoStatusMany, useDeleteCargoShipment, useDeleteCargoShipments } from './hooks'
 import type { CargoShipment, CargoStatus } from '@/types/database'
 import { cn } from '@/lib/utils'
 
@@ -42,7 +42,7 @@ const statusTriggerClass: Record<CargoStatus, string> = {
 export function CargoPanel() {
   const { data: shipments = [], isLoading } = useCargoShipments()
   const { data: products = [] } = useProducts('')
-  const updateStatus = useUpdateCargoStatus()
+  const updateStatusMany = useUpdateCargoStatusMany()
   const deleteMutation = useDeleteCargoShipment()
   const deleteManyMutation = useDeleteCargoShipments()
   const productById = React.useMemo(() => new Map(products.map((p) => [p.id, p])), [products])
@@ -122,59 +122,72 @@ export function CargoPanel() {
                   </TableCell>
                 </TableRow>
               )}
-              {groups.map((group) => group.map((shipment, gi) => {
-                const product = shipment.product_id ? productById.get(shipment.product_id) : undefined
-                const inStock = product ? product.current_quantity >= shipment.quantity : null
+              {groups.map((group) => {
+                // Tek kargo = tek satır (kullanıcı isteği, 2026-12-21: "ürünler ayrı ayrı görünmesin,
+                // hepsi bir gidiyor, bekliyor ya da bekletiliyor"): ürünler aynı hücrede alt alta,
+                // durum tek seçimle bütün kalemlere birlikte uygulanır.
                 const first = group[0]
                 const phone = group.find((g) => g.phone)?.phone
                 const address = group.find((g) => g.address)?.address
+                const statuses = [...new Set(group.map((g) => g.status))]
+                const status = statuses.length === 1 ? statuses[0] : undefined
+                const missing = group.filter((sh) => {
+                  const product = sh.product_id ? productById.get(sh.product_id) : undefined
+                  return product ? product.current_quantity < sh.quantity : false
+                })
+                const anyLinked = group.some((sh) => sh.product_id && productById.get(sh.product_id))
                 return (
-                  <TableRow
-                    key={shipment.id}
-                    className={cn(gi > 0 && 'border-t-0', gi < group.length - 1 && '[&>td]:border-b-0')}
-                  >
-                    {gi === 0 && (
-                      <TableCell rowSpan={group.length} className="border-r align-middle font-medium">
-                        {first.recipient_name}
-                        {group.length > 1 && (
-                          <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">{group.length} ürün</span>
-                        )}
-                        {(phone || address) && (
-                          <p className="text-muted-foreground max-w-56 truncate text-xs">{[phone, address].filter(Boolean).join(' · ')}</p>
-                        )}
-                        {group.length > 1 && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="mt-1 flex h-7 px-2 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
-                            disabled={deleteManyMutation.isPending}
-                            onClick={() => handleDeleteMany(group, first.recipient_name)}
-                          >
-                            <Trash2 className="size-3.5" /> Tümünü sil
-                          </Button>
-                        )}
-                      </TableCell>
-                    )}
-                    <TableCell className="text-muted-foreground">
-                      {shipment.product_name} × {shipment.quantity}
+                  <TableRow key={first.id}>
+                    <TableCell className="align-middle font-medium">
+                      {first.recipient_name}
+                      {(phone || address) && (
+                        <p className="text-muted-foreground max-w-56 truncate text-xs">{[phone, address].filter(Boolean).join(' · ')}</p>
+                      )}
                     </TableCell>
                     <TableCell>
-                      {inStock === null ? (
+                      <ul className="grid gap-0.5">
+                        {group.map((sh) => (
+                          <li key={sh.id} className="group/item flex items-center gap-1 text-muted-foreground">
+                            <span>
+                              {sh.product_name} × {sh.quantity}
+                            </span>
+                            <span className="opacity-0 transition-opacity group-hover/item:opacity-100 [&_button]:size-6">
+                              <EditCargoDialog shipment={sh} />
+                            </span>
+                            {group.length > 1 && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="size-6 opacity-0 transition-opacity group-hover/item:opacity-100"
+                                title="Bu ürünü kargodan çıkar"
+                                onClick={() => handleDelete(sh)}
+                              >
+                                <Trash2 className="size-3.5 text-destructive" />
+                              </Button>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </TableCell>
+                    <TableCell>
+                      {!anyLinked ? (
                         <span className="text-muted-foreground">—</span>
-                      ) : inStock ? (
+                      ) : missing.length === 0 ? (
                         <Badge variant="success">Stokta Var</Badge>
                       ) : (
-                        <Badge variant="destructive">Stokta Yok</Badge>
+                        <Badge variant="destructive" title={missing.map((m) => m.product_name).join(', ')}>
+                          Stokta Yok{group.length > 1 ? ` (${missing.length})` : ''}
+                        </Badge>
                       )}
                     </TableCell>
                     <TableCell>
                       <Select
-                        value={shipment.status}
-                        onValueChange={(value) => updateStatus.mutate({ shipment, status: value as CargoStatus })}
-                        disabled={updateStatus.isPending}
+                        value={status}
+                        onValueChange={(value) => updateStatusMany.mutate({ shipments: group, status: value as CargoStatus })}
+                        disabled={updateStatusMany.isPending}
                       >
-                        <SelectTrigger className={`h-8 w-40 font-medium ${statusTriggerClass[shipment.status]}`}>
-                          <SelectValue />
+                        <SelectTrigger className={cn('h-8 w-40 font-medium', status && statusTriggerClass[status])}>
+                          <SelectValue placeholder="Karışık" />
                         </SelectTrigger>
                         <SelectContent>
                           {statusOptions.map((s) => (
@@ -186,19 +199,25 @@ export function CargoPanel() {
                       </Select>
                     </TableCell>
                     <TableCell className="text-muted-foreground">
-                      {shipment.ship_date ? format(new Date(shipment.ship_date), 'd MMM yyyy', { locale: trLocale }) : '—'}
+                      {first.ship_date ? format(new Date(first.ship_date), 'd MMM yyyy', { locale: trLocale }) : '—'}
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end">
-                        <EditCargoDialog shipment={shipment} />
-                        <Button variant="ghost" size="icon" onClick={() => handleDelete(shipment)}>
+                        {group.length === 1 && <EditCargoDialog shipment={first} />}
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          title="Kargoyu sil"
+                          disabled={deleteManyMutation.isPending}
+                          onClick={() => (group.length === 1 ? handleDelete(first) : handleDeleteMany(group, first.recipient_name))}
+                        >
                           <Trash2 className="size-4 text-destructive" />
                         </Button>
                       </div>
                     </TableCell>
                   </TableRow>
                 )
-              }))}
+              })}
             </TableBody>
           </Table>
         </CardContent>

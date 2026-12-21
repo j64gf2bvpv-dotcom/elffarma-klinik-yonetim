@@ -3,6 +3,9 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.537] - 2026-12-21
+- Kargo: bir alıcının kargosu tek satır — ürünler aynı hücrede alt alta, durum tek seçimle tüm kalemlere uygulanıyor, sil düğmesi kargonun tamamını siliyor.
+
 ## [2.17.536] - 2026-12-21
 - Kargo: satır başına tek sil yanında, alıcının altında o kişinin tüm kargolarını ve üstte listedeki tüm kargoları silen "Tümünü Sil" (onaylı).
 
