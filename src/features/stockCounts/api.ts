@@ -224,6 +224,18 @@ export async function updateCountNotes(stockCountId: string, notes: string | nul
 }
 
 export async function completeCount(stockCountId: string): Promise<void> {
+  await applyCountDeltas(stockCountId)
+  // Güvenlik payı (kullanıcı raporu, 2026-12-21: sayımda 10 yazılan ürün
+  // stoğa işlenmemişti): tamamlama sırasında son anda kaydedilen bir kutu
+  // ilk okumayı kaçırmış olabilir — kısa bir bekleme sonrası kalemler TEKRAR
+  // okunup canlı stokla hâlâ farkı olanlar uygulanır. İşlem farka göre
+  // çalıştığı için zaten işlenmiş kalemlerde hiçbir şey yapmaz.
+  await new Promise((r) => setTimeout(r, 1200))
+  await applyCountDeltas(stockCountId)
+  await finishCompleteCount(stockCountId)
+}
+
+async function applyCountDeltas(stockCountId: string): Promise<void> {
   const items = await fetchCountItems(stockCountId)
 
   const { data: currentCount, error: currentCountError } = await supabase
@@ -318,6 +330,16 @@ export async function completeCount(stockCountId: string): Promise<void> {
       }
     }
   }
+
+}
+
+async function finishCompleteCount(stockCountId: string): Promise<void> {
+  const { data: currentCount, error: currentCountError } = await supabase
+    .from('stock_counts')
+    .select('count_date')
+    .eq('id', stockCountId)
+    .single()
+  if (currentCountError) throw currentCountError
 
   await offlineUpdate(
     'stock_counts',

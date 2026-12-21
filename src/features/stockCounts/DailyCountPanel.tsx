@@ -246,38 +246,37 @@ function CountItemRow({
   const finalPaket = resolveCounted(item.products.current_quantity, paketValue === '' ? null : Number(paketValue))
   const finalFlakon = resolveCounted(item.products.flakon_quantity, flakonValue === '' ? null : Number(flakonValue))
   const finalKutu = resolveCounted(item.products.small_box_quantity ?? 0, kutuValue === '' ? null : Number(kutuValue))
-  const { confirm: confirmLowCount, dialog: lowCountDialog } = useConfirmDialog()
+  // Yazılan rakam kutudan çıkmayı beklemeden ~0,7 sn sonra kendiliğinden
+  // kaydedilir (kullanıcı raporu, 2026-12-21: "tam paket/küçük kutu girdiğim
+  // halde kaydet deyince bugün sayılanda görünmüyor") — önceden kayıt SADECE
+  // kutudan çıkınca yapılıyordu; ▲▼ oklarıyla değiştirilen ya da odak kutudayken
+  // başka yere geçilen rakamlar kaydedilmeden kalabiliyordu.
+  const autoSave = (value: string, saved: number | null | undefined, save: (id: string, v: number | null) => void) => {
+    const next = value === '' ? null : Number(value)
+    if (readOnly || Number.isNaN(next as number) || next === (saved ?? null)) return undefined
+    const t = window.setTimeout(() => save(item.id, next), 700)
+    return () => window.clearTimeout(t)
+  }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  React.useEffect(() => autoSave(paketValue, item.counted_quantity, onSavePaket), [paketValue])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  React.useEffect(() => autoSave(flakonValue, item.counted_quantity_flakon, onSaveFlakon), [flakonValue])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  React.useEffect(() => autoSave(kutuValue, item.counted_quantity_small_box, onSaveKutu), [kutuValue])
+  // "Dünkü sayımdan az" onay penceresi kaldırıldı (kullanıcı raporu, 2026-12-21: "yazdığım
+  // ürünlerin bazıları var bazıları yok") — günlük sayım çoğunlukla çıkış, pencere her
+  // düşük rakamda açılıyor; dışına tıklayıp kapatınca yazılan rakam sessizce siliniyordu.
 
   // Dünkü sayımdan (baseline) daha az girilirse — yanlışlıkla eksik yazılmış
   // olabilir diye — "Tamam, Devam Et" onayı istiyoruz (kullanıcı isteği,
   // 2026-08-23). Onaylanmazsa girilen değer eski hâline geri alınır.
   async function handleBlurPaket() {
     const next = paketValue === '' ? null : Number(paketValue)
-    if (next != null && next < baseline.paket) {
-      const ok = await confirmLowCount(
-        `${item.products.name} için girilen paket miktarı (${next}) dünkü sayımdan (${baseline.paket}) az. Devam edilsin mi?`,
-        { title: 'Dikkat', confirmLabel: 'Tamam, Devam Et', variant: 'default' },
-      )
-      if (!ok) {
-        setPaketValue(item.counted_quantity?.toString() ?? '')
-        return
-      }
-    }
     onSavePaket(item.id, next)
   }
 
   async function handleBlurFlakon() {
     const next = flakonValue === '' ? null : Number(flakonValue)
-    if (next != null && next < baseline.flakon) {
-      const ok = await confirmLowCount(
-        `${item.products.name} için girilen flakon miktarı (${next}) dünkü sayımdan (${baseline.flakon}) az. Devam edilsin mi?`,
-        { title: 'Dikkat', confirmLabel: 'Tamam, Devam Et', variant: 'default' },
-      )
-      if (!ok) {
-        setFlakonValue(item.counted_quantity_flakon?.toString() ?? '')
-        return
-      }
-    }
     onSaveFlakon(item.id, next)
   }
 
@@ -295,16 +294,6 @@ function CountItemRow({
 
   async function handleBlurKutu() {
     const next = kutuValue === '' ? null : Number(kutuValue)
-    if (next != null && next < baseline.kutu) {
-      const ok = await confirmLowCount(
-        `${item.products.name} için girilen küçük kutu miktarı (${next}) dünkü sayımdan (${baseline.kutu}) az. Devam edilsin mi?`,
-        { title: 'Dikkat', confirmLabel: 'Tamam, Devam Et', variant: 'default' },
-      )
-      if (!ok) {
-        setKutuValue(item.counted_quantity_small_box?.toString() ?? '')
-        return
-      }
-    }
     onSaveKutu(item.id, next)
   }
 
@@ -463,7 +452,6 @@ function CountItemRow({
           </Button>
         </TableCell>
       )}
-      {lowCountDialog}
     </TableRow>
   )
 }
