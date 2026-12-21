@@ -232,7 +232,26 @@ export async function completeCount(stockCountId: string): Promise<void> {
   // çalıştığı için zaten işlenmiş kalemlerde hiçbir şey yapmaz.
   await new Promise((r) => setTimeout(r, 1200))
   await applyCountDeltas(stockCountId)
+  await fillUncountedWithLive(stockCountId)
   await finishCompleteCount(stockCountId)
+}
+
+/**
+ * Açık sayımda boş kutularda gösterilen rakam (mevcut stok) tamamlanınca
+ * kaydedilmiş sayım olarak yazılır (kullanıcı raporu, 2026-12-21: "açıkken
+ * girdiklerim kapatınca siliniyor") — kullanıcı kutuda gördüğü rakamı girilmiş
+ * sanıyordu; kapanınca boş kutular "–" görünüyordu. Stok zaten bu rakamda
+ * olduğu için hiçbir stok hareketi oluşmaz, sadece görüntü tutarlı kalır.
+ */
+async function fillUncountedWithLive(stockCountId: string): Promise<void> {
+  const items = await fetchCountItems(stockCountId)
+  for (const i of items) {
+    const patch: Record<string, number> = {}
+    if (i.counted_quantity == null) patch.counted_quantity = i.products.current_quantity
+    if (i.counted_quantity_small_box == null) patch.counted_quantity_small_box = i.products.small_box_quantity ?? 0
+    if (i.counted_quantity_flakon == null) patch.counted_quantity_flakon = i.products.flakon_quantity
+    if (Object.keys(patch).length > 0) await offlineUpdate('stock_count_items', i.id, patch, 'Sayım kalemi (mevcut stokla tamamlandı)')
+  }
 }
 
 async function applyCountDeltas(stockCountId: string): Promise<void> {
