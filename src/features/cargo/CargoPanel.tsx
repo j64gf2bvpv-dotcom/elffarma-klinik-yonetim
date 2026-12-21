@@ -13,6 +13,7 @@ import { useConfirmDialog } from '@/hooks/useConfirmDialog'
 import { CargoForm, EditCargoDialog } from './CargoForm'
 import { useCargoShipments, useUpdateCargoStatus, useDeleteCargoShipment } from './hooks'
 import type { CargoShipment, CargoStatus } from '@/types/database'
+import { cn } from '@/lib/utils'
 
 const statusLabel: Record<CargoStatus, string> = {
   bekletiliyor: 'Bekletiliyor',
@@ -25,7 +26,7 @@ const statusOptions: CargoStatus[] = ['bekletiliyor', 'gonderilecek', 'gonderild
 const statusTriggerClass: Record<CargoStatus, string> = {
   bekletiliyor: 'border-secondary/40 bg-secondary/40 text-secondary-foreground',
   gonderilecek: 'border-warning/40 bg-warning/10 text-warning-foreground',
-  gonderildi: 'border-success/40 bg-success/10 text-success-foreground',
+  gonderildi: 'border-success/40 bg-success/10 text-success',
 }
 
 /**
@@ -45,6 +46,18 @@ export function CargoPanel() {
   const deleteMutation = useDeleteCargoShipment()
   const productById = React.useMemo(() => new Map(products.map((p) => [p.id, p])), [products])
   const { confirm, dialog } = useConfirmDialog()
+
+  // Aynı alıcıya aynı gün giden kalemler tek isim altında toplanır (kullanıcı
+  // isteği, 2026-12-21: "burada tek isim olacak") — isim hücresi rowSpan ile
+  // gruptaki tüm ürün satırlarını kaplar; durum/tarih/işlemler kalem başına kalır.
+  const groups = React.useMemo(() => {
+    const map = new Map<string, CargoShipment[]>()
+    for (const sh of shipments) {
+      const key = `${sh.recipient_name.trim().toLocaleLowerCase('tr-TR')}|${sh.ship_date ?? ''}`
+      map.set(key, [...(map.get(key) ?? []), sh])
+    }
+    return [...map.values()]
+  }, [shipments])
 
   async function handleDelete(shipment: CargoShipment) {
     if (!(await confirm(`${shipment.recipient_name} için kargo kaydı silinsin mi?`))) return
@@ -85,19 +98,28 @@ export function CargoPanel() {
                   </TableCell>
                 </TableRow>
               )}
-              {shipments.map((shipment) => {
+              {groups.map((group) => group.map((shipment, gi) => {
                 const product = shipment.product_id ? productById.get(shipment.product_id) : undefined
                 const inStock = product ? product.current_quantity >= shipment.quantity : null
+                const first = group[0]
+                const phone = group.find((g) => g.phone)?.phone
+                const address = group.find((g) => g.address)?.address
                 return (
-                  <TableRow key={shipment.id}>
-                    <TableCell className="font-medium">
-                      {shipment.recipient_name}
-                      {(shipment.phone || shipment.address) && (
-                        <p className="text-muted-foreground max-w-56 truncate text-xs">
-                          {[shipment.phone, shipment.address].filter(Boolean).join(' · ')}
-                        </p>
-                      )}
-                    </TableCell>
+                  <TableRow
+                    key={shipment.id}
+                    className={cn(gi > 0 && 'border-t-0', gi < group.length - 1 && '[&>td]:border-b-0')}
+                  >
+                    {gi === 0 && (
+                      <TableCell rowSpan={group.length} className="border-r align-middle font-medium">
+                        {first.recipient_name}
+                        {group.length > 1 && (
+                          <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">{group.length} ürün</span>
+                        )}
+                        {(phone || address) && (
+                          <p className="text-muted-foreground max-w-56 truncate text-xs">{[phone, address].filter(Boolean).join(' · ')}</p>
+                        )}
+                      </TableCell>
+                    )}
                     <TableCell className="text-muted-foreground">
                       {shipment.product_name} × {shipment.quantity}
                     </TableCell>
@@ -141,7 +163,7 @@ export function CargoPanel() {
                     </TableCell>
                   </TableRow>
                 )
-              })}
+              }))}
             </TableBody>
           </Table>
         </CardContent>

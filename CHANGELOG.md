@@ -3,6 +3,9 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.533] - 2026-12-21
+- Kargo: aynı alıcıya aynı gün giden ürünler tek isim altında toplanıyor; "Gönderildi" yazısı artık okunuyor.
+
 ## [2.17.532] - 2026-12-21
 - Günlük Özet PNG'sinin en altına Tam Paket / Küçük Kutu / Flakon toplamları ayrı ayrı eklendi.
 
