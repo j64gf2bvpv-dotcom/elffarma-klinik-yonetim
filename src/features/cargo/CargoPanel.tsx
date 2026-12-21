@@ -1,7 +1,8 @@
 import * as React from 'react'
 import { format } from 'date-fns'
 import { tr as trLocale } from 'date-fns/locale/tr'
-import { Trash2 } from 'lucide-react'
+import { Pencil, Trash2 } from 'lucide-react'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -45,6 +46,8 @@ export function CargoPanel() {
   const updateStatusMany = useUpdateCargoStatusMany()
   const deleteMutation = useDeleteCargoShipment()
   const deleteManyMutation = useDeleteCargoShipments()
+  const [editingId, setEditingId] = React.useState<string | null>(null)
+  const editing = editingId ? shipments.find((s) => s.id === editingId) : undefined
   const productById = React.useMemo(() => new Map(products.map((p) => [p.id, p])), [products])
   const { confirm, dialog } = useConfirmDialog()
 
@@ -151,9 +154,6 @@ export function CargoPanel() {
                             <span>
                               {sh.product_name} × {sh.quantity}
                             </span>
-                            <span className="opacity-0 transition-opacity group-hover/item:opacity-100 [&_button]:size-6">
-                              <EditCargoDialog shipment={sh} />
-                            </span>
                             {group.length > 1 && (
                               <Button
                                 variant="ghost"
@@ -203,7 +203,26 @@ export function CargoPanel() {
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end">
-                        {group.length === 1 && <EditCargoDialog shipment={first} />}
+                        {group.length === 1 ? (
+                          <EditCargoDialog shipment={first} />
+                        ) : (
+                          // Birden çok ürünlü kargoda: hangi ürünün düzenleneceği seçilir (kullanıcı isteği, 2026-12-21:
+                          // "düzenleme de olsun silmenin yanında")
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" size="icon" title="Düzenle">
+                                <Pencil className="size-3.5" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              {group.map((sh) => (
+                                <DropdownMenuItem key={sh.id} onSelect={() => setEditingId(sh.id)}>
+                                  <Pencil className="size-3.5" /> {sh.product_name} × {sh.quantity}
+                                </DropdownMenuItem>
+                              ))}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        )}
                         <Button
                           variant="ghost"
                           size="icon"
@@ -222,6 +241,7 @@ export function CargoPanel() {
           </Table>
         </CardContent>
       </Card>
+      {editing && <EditCargoDialog shipment={editing} open onOpenChange={(o) => !o && setEditingId(null)} />}
       {dialog}
     </div>
   )

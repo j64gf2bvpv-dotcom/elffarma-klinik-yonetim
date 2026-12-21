@@ -206,8 +206,21 @@ export function CargoForm() {
  * — düzenlemede zaten elle girilmiş/özelleştirilmiş bilgilerin sessizce
  * ezilmemesi için.
  */
-export function EditCargoDialog({ shipment }: { shipment: CargoShipment }) {
-  const [open, setOpen] = React.useState(false)
+export function EditCargoDialog({
+  shipment,
+  open: openProp,
+  onOpenChange,
+}: {
+  shipment: CargoShipment
+  /** Verilirse dialog dışarıdan açılır/kapanır ve kendi kalem düğmesini göstermez
+   * (Kargo listesinde İşlemler'deki tek düzenle düğmesi için, 2026-12-21). */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+}) {
+  const [openState, setOpenState] = React.useState(false)
+  const controlled = openProp !== undefined
+  const open = controlled ? openProp : openState
+  const setOpen = (v: boolean) => (controlled ? onOpenChange?.(v) : setOpenState(v))
   const [customerId, setCustomerId] = React.useState<string | undefined>(shipment.customer_id ?? undefined)
   const [recipientName, setRecipientName] = React.useState(shipment.recipient_name)
   const [phone, setPhone] = React.useState(shipment.phone ?? '')
@@ -296,11 +309,13 @@ export function EditCargoDialog({ shipment }: { shipment: CargoShipment }) {
         if (!next) reset()
       }}
     >
-      <DialogTrigger asChild>
-        <Button variant="ghost" size="icon" title="Düzenle">
-          <Pencil className="size-3.5" />
-        </Button>
-      </DialogTrigger>
+      {!controlled && (
+        <DialogTrigger asChild>
+          <Button variant="ghost" size="icon" title="Düzenle">
+            <Pencil className="size-3.5" />
+          </Button>
+        </DialogTrigger>
+      )}
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Kargo Kaydını Düzenle</DialogTitle>
