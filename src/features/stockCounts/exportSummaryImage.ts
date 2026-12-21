@@ -17,7 +17,11 @@ export function exportDailySummaryImage(
   const headerHeight = 100
   const statsHeight = stats.length > 0 ? 80 : 0
   const itemsHeaderHeight = items.length > 0 ? 36 : 0
-  const height = headerHeight + statsHeight + itemsHeaderHeight + items.length * rowHeight + 24
+  // En altta Tam Paket / Küçük Kutu / Flakon toplamları ayrı ayrı (kullanıcı isteği, 2026-12-21)
+  const withCols = items.filter((i) => i.cols)
+  const totals = COLS.map((_, k) => withCols.reduce((t, i) => t + (Number(i.cols![k]) || 0), 0))
+  const totalsHeight = withCols.length > 0 ? rowHeight + 16 : 0
+  const height = headerHeight + statsHeight + itemsHeaderHeight + items.length * rowHeight + totalsHeight + 24
 
   // 3 kat çözünürlükte çiziliyor — 1x'te büyütünce kare kare (pikselli)
   // görünüyordu (kullanıcı raporu, 2026-12-16: "daha net çıktı versin").
@@ -99,6 +103,23 @@ export function exportDailySummaryImage(
       ctx.lineTo(width - 32, y + 10)
       ctx.stroke()
       y += rowHeight
+    }
+
+    if (withCols.length > 0) {
+      y += 6
+      ctx.strokeStyle = '#6f6878'
+      ctx.lineWidth = 1.5
+      ctx.beginPath()
+      ctx.moveTo(32, y - 22)
+      ctx.lineTo(width - 32, y - 22)
+      ctx.stroke()
+      ctx.lineWidth = 1
+      ctx.fillStyle = '#ffffff'
+      ctx.font = 'bold 16px "Segoe UI", sans-serif'
+      ctx.fillText('TOPLAM', 32, y)
+      ctx.textAlign = 'center'
+      totals.forEach((t, k) => ctx.fillText(t > 0 ? String(t) : '–', colRight(k) - 50, y))
+      ctx.textAlign = 'left'
     }
   }
 

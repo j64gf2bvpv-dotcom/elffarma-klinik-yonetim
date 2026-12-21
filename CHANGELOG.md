@@ -3,6 +3,9 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.532] - 2026-12-21
+- Günlük Özet PNG'sinin en altına Tam Paket / Küçük Kutu / Flakon toplamları ayrı ayrı eklendi.
+
 ## [2.17.531] - 2026-12-17
 - İsimsiz FullFace carileri "Orhan Alan FullFace Katılım" adını aldı; bu ad yinelenen isim eşleşmesinde sayılmıyor (farklı kişiler birleşip silinmesin).
 
