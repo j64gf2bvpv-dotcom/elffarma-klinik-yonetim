@@ -2,7 +2,6 @@ import * as React from 'react'
 import { format } from 'date-fns'
 import { tr as trLocale } from 'date-fns/locale/tr'
 import { Pencil, Trash2 } from 'lucide-react'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -11,7 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useProducts } from '@/features/stock/hooks'
 import { useConfirmDialog } from '@/hooks/useConfirmDialog'
-import { CargoForm, EditCargoDialog } from './CargoForm'
+import { CargoForm, EditCargoGroupDialog } from './CargoForm'
 import { useCargoShipments, useUpdateCargoStatusMany, useDeleteCargoShipment, useDeleteCargoShipments } from './hooks'
 import type { CargoShipment, CargoStatus } from '@/types/database'
 import { cn } from '@/lib/utils'
@@ -46,8 +45,8 @@ export function CargoPanel() {
   const updateStatusMany = useUpdateCargoStatusMany()
   const deleteMutation = useDeleteCargoShipment()
   const deleteManyMutation = useDeleteCargoShipments()
-  const [editingId, setEditingId] = React.useState<string | null>(null)
-  const editing = editingId ? shipments.find((s) => s.id === editingId) : undefined
+  // Düzenlenen kargo, grubun ilk kaydının id'siyle tutulur
+  const [editingKey, setEditingKey] = React.useState<string | null>(null)
   const productById = React.useMemo(() => new Map(products.map((p) => [p.id, p])), [products])
   const { confirm, dialog } = useConfirmDialog()
 
@@ -62,6 +61,7 @@ export function CargoPanel() {
     }
     return [...map.values()]
   }, [shipments])
+  const editingGroup = editingKey ? groups.find((g) => g[0].id === editingKey) : undefined
 
   async function handleDeleteMany(list: CargoShipment[], label: string) {
     if (list.length === 0) return
@@ -203,26 +203,9 @@ export function CargoPanel() {
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end">
-                        {group.length === 1 ? (
-                          <EditCargoDialog shipment={first} />
-                        ) : (
-                          // Birden çok ürünlü kargoda: hangi ürünün düzenleneceği seçilir (kullanıcı isteği, 2026-12-21:
-                          // "düzenleme de olsun silmenin yanında")
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="icon" title="Düzenle">
-                                <Pencil className="size-3.5" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              {group.map((sh) => (
-                                <DropdownMenuItem key={sh.id} onSelect={() => setEditingId(sh.id)}>
-                                  <Pencil className="size-3.5" /> {sh.product_name} × {sh.quantity}
-                                </DropdownMenuItem>
-                              ))}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        )}
+                        <Button variant="ghost" size="icon" title="Düzenle" onClick={() => setEditingKey(first.id)}>
+                          <Pencil className="size-3.5" />
+                        </Button>
                         <Button
                           variant="ghost"
                           size="icon"
@@ -241,7 +224,7 @@ export function CargoPanel() {
           </Table>
         </CardContent>
       </Card>
-      {editing && <EditCargoDialog shipment={editing} open onOpenChange={(o) => !o && setEditingId(null)} />}
+      {editingGroup && <EditCargoGroupDialog key={editingKey} group={editingGroup} open onOpenChange={(o) => !o && setEditingKey(null)} />}
       {dialog}
     </div>
   )
