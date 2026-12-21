@@ -80,3 +80,22 @@ export function useDeleteCargoShipment() {
     onError: (error: Error) => toast.error('Silinemedi', { description: error.message }),
   })
 }
+
+/** Birden çok kargo kaydını tek seferde siler — "Tümünü Sil" (kullanıcı isteği, 2026-12-21). */
+export function useDeleteCargoShipments() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (shipments: CargoShipment[]) => {
+      for (const sh of shipments) await deleteCargoShipment(sh)
+      return shipments.length
+    },
+    onSuccess: (n) => {
+      invalidateCargo(queryClient)
+      toast.success(`${n} kargo kaydı silindi`)
+    },
+    onError: (error: Error) => {
+      invalidateCargo(queryClient)
+      toast.error('Silinemedi', { description: error.message })
+    },
+  })
+}

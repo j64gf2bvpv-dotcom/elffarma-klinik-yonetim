@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useProducts } from '@/features/stock/hooks'
 import { useConfirmDialog } from '@/hooks/useConfirmDialog'
 import { CargoForm, EditCargoDialog } from './CargoForm'
-import { useCargoShipments, useUpdateCargoStatus, useDeleteCargoShipment } from './hooks'
+import { useCargoShipments, useUpdateCargoStatus, useDeleteCargoShipment, useDeleteCargoShipments } from './hooks'
 import type { CargoShipment, CargoStatus } from '@/types/database'
 import { cn } from '@/lib/utils'
 
@@ -44,6 +44,7 @@ export function CargoPanel() {
   const { data: products = [] } = useProducts('')
   const updateStatus = useUpdateCargoStatus()
   const deleteMutation = useDeleteCargoShipment()
+  const deleteManyMutation = useDeleteCargoShipments()
   const productById = React.useMemo(() => new Map(products.map((p) => [p.id, p])), [products])
   const { confirm, dialog } = useConfirmDialog()
 
@@ -59,6 +60,19 @@ export function CargoPanel() {
     return [...map.values()]
   }, [shipments])
 
+  async function handleDeleteMany(list: CargoShipment[], label: string) {
+    if (list.length === 0) return
+    if (
+      !(await confirm(`${label} — ${list.length} kargo kaydı silinsin mi? (Gönderilmiş kargoların stok çıkışı geri alınmaz, sadece kayıt silinir.)`, {
+        title: 'Tümünü Sil',
+        confirmLabel: 'Tümünü Sil',
+        variant: 'destructive',
+      }))
+    )
+      return
+    deleteManyMutation.mutate(list)
+  }
+
   async function handleDelete(shipment: CargoShipment) {
     if (!(await confirm(`${shipment.recipient_name} için kargo kaydı silinsin mi?`))) return
     deleteMutation.mutate(shipment)
@@ -66,7 +80,17 @@ export function CargoPanel() {
 
   return (
     <div className="grid gap-4">
-      <div className="flex justify-end">
+      <div className="flex justify-end gap-2">
+        {shipments.length > 0 && (
+          <Button
+            variant="outline"
+            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+            disabled={deleteManyMutation.isPending}
+            onClick={() => handleDeleteMany(shipments, 'Listedeki TÜM kargolar')}
+          >
+            <Trash2 /> Tümünü Sil
+          </Button>
+        )}
         <CargoForm />
       </div>
 
@@ -117,6 +141,17 @@ export function CargoPanel() {
                         )}
                         {(phone || address) && (
                           <p className="text-muted-foreground max-w-56 truncate text-xs">{[phone, address].filter(Boolean).join(' · ')}</p>
+                        )}
+                        {group.length > 1 && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="mt-1 flex h-7 px-2 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+                            disabled={deleteManyMutation.isPending}
+                            onClick={() => handleDeleteMany(group, first.recipient_name)}
+                          >
+                            <Trash2 className="size-3.5" /> Tümünü sil
+                          </Button>
                         )}
                       </TableCell>
                     )}
