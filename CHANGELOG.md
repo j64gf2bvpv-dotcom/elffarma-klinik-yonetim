@@ -3,6 +3,9 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.541] - 2026-12-22
+- Kargo: Stok Durumu artık "Stoktan Düşüldü" gösteriyor — ürün kayıtta düşüldüğü için stok 0 olunca yanlışlıkla "Stokta Yok" yazıyordu; sadece stok eksiye düşerse uyarı veriyor.
+
 ## [2.17.540] - 2026-12-22
 - Kargo ↔ Stok bağlantısı: kargoya girilen ürün artık kayıt anında stoktan düşülüyor (Gönderildi beklenmiyor); gönderilmemiş kargo silinince stoğa geri ekleniyor, stok tablosu anında güncelleniyor.
 

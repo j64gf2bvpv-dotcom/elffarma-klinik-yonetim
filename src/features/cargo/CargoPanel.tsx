@@ -133,9 +133,11 @@ export function CargoPanel() {
                 const address = group.find((g) => g.address)?.address
                 const statuses = [...new Set(group.map((g) => g.status))]
                 const status = statuses.length === 1 ? statuses[0] : undefined
+                // Ürün kargoya girildiği an stoktan düşüldüğü için (2026-12-22) burada
+                // "yeterli stok var mı" değil, düşüşten sonra stok eksiye kaldı mı bakılır.
                 const missing = group.filter((sh) => {
                   const product = sh.product_id ? productById.get(sh.product_id) : undefined
-                  return product ? product.current_quantity < sh.quantity : false
+                  return product ? product.current_quantity < 0 : false
                 })
                 const anyLinked = group.some((sh) => sh.product_id && productById.get(sh.product_id))
                 return (
@@ -172,10 +174,10 @@ export function CargoPanel() {
                       {!anyLinked ? (
                         <span className="text-muted-foreground">—</span>
                       ) : missing.length === 0 ? (
-                        <Badge variant="success">Stokta Var</Badge>
+                        <Badge variant="success">Stoktan Düşüldü</Badge>
                       ) : (
                         <Badge variant="destructive" title={missing.map((m) => m.product_name).join(', ')}>
-                          Stokta Yok{group.length > 1 ? ` (${missing.length})` : ''}
+                          Stok Eksi{group.length > 1 ? ` (${missing.length})` : ''}
                         </Badge>
                       )}
                     </TableCell>
