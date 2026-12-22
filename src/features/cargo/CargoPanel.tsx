@@ -4,11 +4,10 @@ import { tr as trLocale } from 'date-fns/locale/tr'
 import { Pencil, Trash2 } from 'lucide-react'
 
 import { Card, CardContent } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { useProducts } from '@/features/stock/hooks'
+import { useSalesReps } from '@/features/salesReps/hooks'
 import { useConfirmDialog } from '@/hooks/useConfirmDialog'
 import { CargoForm, EditCargoGroupDialog } from './CargoForm'
 import { useCargoShipments, useUpdateCargoStatusMany, useDeleteCargoShipment, useDeleteCargoShipments } from './hooks'
@@ -21,6 +20,8 @@ const statusLabel: Record<CargoStatus, string> = {
   gonderildi: 'Gönderildi',
 }
 
+const fmtDate = (d: string | null | undefined) => (d ? format(new Date(d), 'd MMM yyyy', { locale: trLocale }) : '—')
+
 const statusOptions: CargoStatus[] = ['bekletiliyor', 'gonderilecek', 'gonderildi']
 
 const statusTriggerClass: Record<CargoStatus, string> = {
@@ -30,9 +31,9 @@ const statusTriggerClass: Record<CargoStatus, string> = {
 }
 
 /**
- * Stok Yönetimi > Kargo — hoca/müşteri, ürün ve gönderim tarihi bilgisiyle
- * kargo takibi. "Stok Durumu" o an products.current_quantity'ye bakılarak
- * CANLI hesaplanır (kaydedilmiş bir alan değil) — bkz. useProducts('') join'i.
+ * Stok Yönetimi > Kargo — listede sadece alıcı adı, ürünler, satış personeli,
+ * tarih ve vade görünür; telefon/adres düzenleme penceresinde (kullanıcı isteği,
+ * 2026-12-22: "telefon numarası ve adresi stok menüsünde görünmesin").
  * "Durum" bir Select ile HER yöne serbestçe değiştirilebilir (kullanıcı
  * isteği, 2026-08-24 — önceden sadece ileri yönde, ok/onay ikonlarıyla
  * değiştirilebiliyordu, "Gönderildi"ye geldikten sonra geri dönüş hiç yoktu).
@@ -40,13 +41,13 @@ const statusTriggerClass: Record<CargoStatus, string> = {
  */
 export function CargoPanel() {
   const { data: shipments = [], isLoading } = useCargoShipments()
-  const { data: products = [] } = useProducts('')
+  const { data: salesReps = [] } = useSalesReps()
   const updateStatusMany = useUpdateCargoStatusMany()
   const deleteMutation = useDeleteCargoShipment()
   const deleteManyMutation = useDeleteCargoShipments()
   // Düzenlenen kargo, grubun ilk kaydının id'siyle tutulur
   const [editingKey, setEditingKey] = React.useState<string | null>(null)
-  const productById = React.useMemo(() => new Map(products.map((p) => [p.id, p])), [products])
+  const repName = React.useMemo(() => new Map(salesReps.map((r) => [r.id, r.name])), [salesReps])
   const { confirm, dialog } = useConfirmDialog()
 
   // Aynı alıcıya aynı gün giden kalemler tek isim altında toplanır (kullanıcı
@@ -103,23 +104,24 @@ export function CargoPanel() {
               <TableRow>
                 <TableHead>Alıcı</TableHead>
                 <TableHead>Ürün</TableHead>
-                <TableHead>Stok Durumu</TableHead>
+                <TableHead>Satış Personeli</TableHead>
+                <TableHead>Tarih</TableHead>
+                <TableHead>Vade</TableHead>
                 <TableHead>Durum</TableHead>
-                <TableHead>Gönderim Tarihi</TableHead>
                 <TableHead className="text-right">İşlemler</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading && (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-muted-foreground py-8 text-center">
+                  <TableCell colSpan={7} className="text-muted-foreground py-8 text-center">
                     Yükleniyor...
                   </TableCell>
                 </TableRow>
               )}
               {!isLoading && shipments.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-muted-foreground py-8 text-center">
+                  <TableCell colSpan={7} className="text-muted-foreground py-8 text-center">
                     Henüz kargo kaydı yok
                   </TableCell>
                 </TableRow>
@@ -129,24 +131,14 @@ export function CargoPanel() {
                 // hepsi bir gidiyor, bekliyor ya da bekletiliyor"): ürünler aynı hücrede alt alta,
                 // durum tek seçimle bütün kalemlere birlikte uygulanır.
                 const first = group[0]
-                const phone = group.find((g) => g.phone)?.phone
-                const address = group.find((g) => g.address)?.address
                 const statuses = [...new Set(group.map((g) => g.status))]
                 const status = statuses.length === 1 ? statuses[0] : undefined
-                // Ürün kargoya girildiği an stoktan düşüldüğü için (2026-12-22) burada
-                // "yeterli stok var mı" değil, düşüşten sonra stok eksiye kaldı mı bakılır.
-                const missing = group.filter((sh) => {
-                  const product = sh.product_id ? productById.get(sh.product_id) : undefined
-                  return product ? product.current_quantity < 0 : false
-                })
-                const anyLinked = group.some((sh) => sh.product_id && productById.get(sh.product_id))
+                const repId = group.find((g) => g.sales_rep_id)?.sales_rep_id
+                const due = group.find((g) => g.payment_due)?.payment_due
                 return (
                   <TableRow key={first.id}>
                     <TableCell className="align-middle font-medium">
                       {first.recipient_name}
-                      {(phone || address) && (
-                        <p className="text-muted-foreground max-w-56 truncate text-xs">{[phone, address].filter(Boolean).join(' · ')}</p>
-                      )}
                     </TableCell>
                     <TableCell>
                       <ul className="grid gap-0.5">
@@ -170,17 +162,9 @@ export function CargoPanel() {
                         ))}
                       </ul>
                     </TableCell>
-                    <TableCell>
-                      {!anyLinked ? (
-                        <span className="text-muted-foreground">—</span>
-                      ) : missing.length === 0 ? (
-                        <Badge variant="success">Stoktan Düşüldü</Badge>
-                      ) : (
-                        <Badge variant="destructive" title={missing.map((m) => m.product_name).join(', ')}>
-                          Stok Eksi{group.length > 1 ? ` (${missing.length})` : ''}
-                        </Badge>
-                      )}
-                    </TableCell>
+                    <TableCell className="text-muted-foreground">{(repId && repName.get(repId)) || '—'}</TableCell>
+                    <TableCell className="text-muted-foreground whitespace-nowrap">{fmtDate(first.ship_date)}</TableCell>
+                    <TableCell className="text-muted-foreground whitespace-nowrap">{fmtDate(due)}</TableCell>
                     <TableCell>
                       <Select
                         value={status}
@@ -198,9 +182,6 @@ export function CargoPanel() {
                           ))}
                         </SelectContent>
                       </Select>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {first.ship_date ? format(new Date(first.ship_date), 'd MMM yyyy', { locale: trLocale }) : '—'}
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end">

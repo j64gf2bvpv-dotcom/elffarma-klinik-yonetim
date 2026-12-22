@@ -22,6 +22,7 @@ function invalidateCargo(queryClient: ReturnType<typeof useQueryClient>) {
   // Kargo kaydı/silme stoğu değiştiriyor — stok tablosu hemen güncellensin
   queryClient.invalidateQueries({ queryKey: ['products'] })
   queryClient.invalidateQueries({ queryKey: ['stock_movements'] })
+  queryClient.invalidateQueries({ queryKey: ['sales'] })
 }
 
 export function useCreateCargoShipment() {

@@ -719,6 +719,12 @@ export interface CargoShipment {
   reminder_id: string | null
   created_by: string | null
   shipped_at: string | null
+  /** Hangi satış personeli (2026-12-22) */
+  sales_rep_id: string | null
+  /** Ödeme vadesi (2026-12-22) */
+  payment_due: string | null
+  /** Doktorun carisindeki bağlı satış kaydı — stok bunun üzerinden düşer (2026-12-22) */
+  sale_id: string | null
   created_at: string
   updated_at: string
 }

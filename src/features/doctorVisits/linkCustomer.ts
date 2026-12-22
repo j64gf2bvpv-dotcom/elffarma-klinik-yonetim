@@ -45,6 +45,8 @@ export async function ensureVisitCustomer(
   phone: string | null | undefined,
   salesRepId: string | null | undefined,
   visitDate: string,
+  /** Başka ekranlardan (ör. Kargo) çağrılınca kartın etiketi/notu/adresi (2026-12-22) */
+  opts: { tag?: string; source?: string; address?: string | null } = {},
 ): Promise<{ id: string; phone: string | null } | null> {
   const key = nameKey(cleanVisitName(doctorName))
   if (!key) return null
@@ -70,11 +72,12 @@ export async function ensureVisitCustomer(
   const created = await createCustomer({
     full_name: cariName(doctorName),
     phone: phone?.trim() ?? '',
-    tags: ['ziyaret'],
+    tags: [opts.tag ?? 'ziyaret'],
+    address: opts.address?.trim() || null,
     is_invoiced: false,
     doctor_type: 'sahis',
     sales_rep_id: salesRepId ?? null,
-    notes: `Ekleyen: ${rep ?? 'Temsilci'} — ziyaret raporu, ${visitDate.split('-').reverse().join('.')}`,
+    notes: `Ekleyen: ${rep ?? 'Temsilci'} — ${opts.source ?? 'ziyaret raporu'}, ${visitDate.split('-').reverse().join('.')}`,
   })
   list.push({ id: created.id, full_name: created.full_name, phone: created.phone, mobile_phone: null, whatsapp_phone: null })
   return { id: created.id, phone: created.phone || null }

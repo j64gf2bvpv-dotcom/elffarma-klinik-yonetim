@@ -2,7 +2,10 @@ import { supabase } from '@/lib/supabaseClient'
 import { offlineInsert, offlineUpdate, offlineDelete, getCurrentUserId } from '@/lib/offlineMutation'
 import { createReminder, updateReminder, deleteReminder } from '@/features/reminders/api'
 import { recordStockMovement } from '@/features/stock/api'
-import type { CargoShipment, CargoStatus } from '@/types/database'
+import { createSale, deleteSale, updateSale } from '@/features/sales/api'
+import { updateCustomerFields } from '@/features/customers/api'
+import { ensureVisitCustomer } from '@/features/doctorVisits/linkCustomer'
+import type { CargoShipment, CargoStatus, Sale } from '@/types/database'
 
 export interface CargoShipmentInput {
   customer_id?: string | null
@@ -14,7 +17,13 @@ export interface CargoShipmentInput {
   quantity: number
   ship_date?: string | null
   note?: string | null
+  sales_rep_id?: string | null
+  payment_due?: string | null
+  /** Sadece istemci tarafı — cariye işlenecek satışın birim fiyatı (tabloya yazılmaz) */
+  unit_price?: number | null
 }
+
+const todayIso = () => new Date().toLocaleDateString('en-CA')
 
 export async function fetchCargoShipments(): Promise<CargoShipment[]> {
   const { data, error } = await supabase
@@ -27,13 +36,89 @@ export async function fetchCargoShipments(): Promise<CargoShipment[]> {
 }
 
 /**
- * Gönderim tarihi girilirse Hatırlatmalar'da da (dolayısıyla Ajanda'da)
- * görünsün diye bağlı bir hatırlatma da oluşturuluyor — kargo silinirse ya da
- * tarihi kaldırılırsa bu hatırlatma da temizleniyor (reminder_id ile takip
- * edilir, bkz. updateCargoShipment/deleteCargoShipment).
+ * Kargodaki doktoru Cari Kart'la eşleştirir, yoksa yeni kart açar (kullanıcı isteği, 2026-12-22: "yeni doktor
+ * eklediğimde bağlantılı gitsin cari ve stokla"). Eşleşme kuralı ziyaret raporlarıyla aynı (bkz. linkCustomer.ts).
+ */
+export async function ensureCargoCustomer(input: {
+  customer_id?: string | null
+  recipient_name: string
+  phone?: string | null
+  address?: string | null
+  sales_rep_id?: string | null
+}): Promise<string | null> {
+  if (input.customer_id) return input.customer_id
+  const found = await ensureVisitCustomer(input.recipient_name, input.phone, input.sales_rep_id, todayIso(), {
+    tag: 'kargo',
+    source: 'kargo kaydı',
+    address: input.address,
+  })
+  return found?.id ?? null
+}
+
+/** Vade girildiyse doktorun cari kartındaki "Ödeme Vadesi" de güncellenir. */
+async function syncCustomerDue(customerId: string | null | undefined, due: string | null | undefined) {
+  if (customerId && due) await updateCustomerFields(customerId, { next_payment_due: due }).catch(() => {})
+}
+
+/**
+ * Kargo kalemi = doktorun carisinde bir satış (2026-12-22). Ürün stoktan bu satış üzerinden düşer (createSale →
+ * record_stock_movement), böylece Cari Kart, satışlar ve stok aynı kayda bağlı kalır. Doktor yoksa (eşleşme/kart
+ * açılamazsa) eski yol: sadece stok çıkışı.
+ */
+async function bookItem(input: CargoShipmentInput & { customer_id: string | null }): Promise<string | null> {
+  if (!input.product_id || input.quantity <= 0) return null
+  if (input.customer_id) {
+    const sale = await createSale({
+      type: 'sale',
+      customer_id: input.customer_id,
+      sales_rep_id: input.sales_rep_id ?? null,
+      product_id: input.product_id,
+      product_name: input.product_name,
+      quantity: input.quantity,
+      unit_price: input.unit_price ?? 0,
+      sale_date: input.ship_date || todayIso(),
+      note: 'Kargo',
+      movement_note: `${input.recipient_name} — kargo`,
+    })
+    return sale.id
+  }
+  await recordStockMovement({
+    product_id: input.product_id,
+    movement_type: 'out',
+    quantity: input.quantity,
+    reason: 'Kargo kaydı',
+    note: `${input.recipient_name} adresine kargo`,
+  })
+  return null
+}
+
+/** Kalemin stok/cari etkisini geri alır: bağlı satış silinir (stok geri gelir), eski kayıtlarda iade hareketi. */
+async function unbookItem(sh: CargoShipment): Promise<void> {
+  if (sh.sale_id) {
+    await deleteSale(sh.sale_id)
+    return
+  }
+  if (sh.product_id && sh.quantity > 0) {
+    await recordStockMovement({
+      product_id: sh.product_id,
+      movement_type: 'return',
+      quantity: sh.quantity,
+      reason: 'Kargo kaydı silindi',
+      customer_id: sh.customer_id,
+      note: `${sh.recipient_name} kargosu — stoğa geri eklendi`,
+    })
+  }
+}
+
+/**
+ * Yeni kargo kalemi. Gönderim tarihi girilirse Hatırlatmalar'da (dolayısıyla Ajanda'da) görünsün diye bağlı bir
+ * hatırlatma da oluşturuluyor. Ürün kayıt anında stoktan düşer ve doktorun carisine satış olarak işlenir
+ * (kullanıcı isteği, 2026-12-22: "kargoya girdiğim ürünleri stoktan düşmen lazım, birbiriyle bağlantılı çalışmalı").
  */
 export async function createCargoShipment(input: CargoShipmentInput): Promise<CargoShipment> {
   const createdBy = await getCurrentUserId()
+  const { unit_price: _price, ...row } = input
+  const customerId = await ensureCargoCustomer(input)
   let reminderId: string | null = null
   if (input.ship_date) {
     const reminder = await createReminder({
@@ -43,28 +128,58 @@ export async function createCargoShipment(input: CargoShipmentInput): Promise<Ca
     })
     reminderId = reminder.id
   }
-  // Ürün kargoya girildiği an stoktan düşülür — durum ne olursa olsun
-  // (kullanıcı isteği, 2026-12-22: "kargoya girdiğim ürünleri stoktan düşmen
-  // lazım, birbiriyle bağlantılı çalışmalı"). Silinince geri eklenir.
-  if (input.product_id && input.quantity > 0) {
-    await recordStockMovement({
-      product_id: input.product_id,
-      movement_type: 'out',
-      quantity: input.quantity,
-      reason: 'Kargo kaydı',
-      customer_id: input.customer_id ?? null,
-      note: `${input.recipient_name} adresine kargo`,
-    })
-  }
+  const saleId = await bookItem({ ...input, customer_id: customerId })
+  await syncCustomerDue(customerId, input.payment_due)
   return offlineInsert<CargoShipment>(
     'cargo_shipments',
-    { ...input, created_by: createdBy, reminder_id: reminderId },
+    { ...row, customer_id: customerId, sale_id: saleId, created_by: createdBy, reminder_id: reminderId },
     `Kargo: ${input.recipient_name}`,
   )
 }
 
+/**
+ * Var olan kalemi düzenler; ürün/adet/doktor değişirse stok ve cari satış da düzeltilir: adet değişince bağlı
+ * satışın adedi (fark kadar stok hareketiyle), ürün ya da doktor değişince eski satış silinip yenisi açılır.
+ */
+export async function updateCargoItem(sh: CargoShipment, input: CargoShipmentInput): Promise<CargoShipment> {
+  const { unit_price: _price, ...row } = input
+  const customerId = await ensureCargoCustomer(input)
+  const productChanged = (input.product_id ?? null) !== (sh.product_id ?? null)
+  const customerChanged = (customerId ?? null) !== (sh.customer_id ?? null)
+  let saleId = sh.sale_id
+  if (productChanged || (customerChanged && sh.sale_id)) {
+    await unbookItem(sh)
+    saleId = await bookItem({ ...input, customer_id: customerId })
+  } else if (input.quantity !== sh.quantity && sh.product_id) {
+    if (sh.sale_id) {
+      const { data } = await supabase.from('sales').select('*').eq('id', sh.sale_id).maybeSingle()
+      if (data) await updateSale(data as Sale, { quantity: input.quantity })
+    } else {
+      const d = input.quantity - sh.quantity
+      await recordStockMovement({
+        product_id: sh.product_id,
+        movement_type: d > 0 ? 'out' : 'return',
+        quantity: Math.abs(d),
+        reason: 'Kargo düzenlendi — miktar farkı',
+        note: input.recipient_name,
+      })
+    }
+  }
+  if (saleId && !productChanged && (input.sales_rep_id ?? null) !== (sh.sales_rep_id ?? null)) {
+    await offlineUpdate('sales', saleId, { sales_rep_id: input.sales_rep_id ?? null }, 'Kargo satış temsilcisi')
+  }
+  await syncCustomerDue(customerId, input.payment_due)
+  return offlineUpdate<CargoShipment>(
+    'cargo_shipments',
+    sh.id,
+    { ...row, customer_id: customerId, sale_id: saleId },
+    'Kargo güncelleme',
+  )
+}
+
 export async function updateCargoShipment(id: string, input: Partial<CargoShipmentInput>): Promise<CargoShipment> {
-  return offlineUpdate<CargoShipment>('cargo_shipments', id, { ...input }, 'Kargo güncelleme')
+  const { unit_price: _price, ...row } = input
+  return offlineUpdate<CargoShipment>('cargo_shipments', id, { ...row }, 'Kargo güncelleme')
 }
 
 /**
@@ -72,6 +187,10 @@ export async function updateCargoShipment(id: string, input: Partial<CargoShipme
  * girildiği an (createCargoShipment) zaten düşülüyor (2026-12-22).
  */
 export async function markCargoShipped(shipment: CargoShipment): Promise<CargoShipment> {
+  // Carideki bağlı satış da "kargoya verildi" sayılır — Bekleyen Ürünler'de gönderilmemiş görünmesin
+  if (shipment.sale_id) {
+    await offlineUpdate('sales', shipment.sale_id, { shipped_quantity: shipment.quantity, shipped_at: new Date().toISOString() }, 'Kargo satışı gönderildi')
+  }
   return offlineUpdate<CargoShipment>(
     'cargo_shipments',
     shipment.id,
@@ -86,6 +205,9 @@ export async function updateCargoShipmentStatus(id: string, status: CargoStatus)
 
 /** "Gönderildi" durumundan geri dönüş — sadece durum; stok kayıtla birlikte düşülmüş durumda kalır. */
 export async function revertCargoShipped(shipment: CargoShipment, status: CargoStatus): Promise<CargoShipment> {
+  if (shipment.sale_id) {
+    await offlineUpdate('sales', shipment.sale_id, { shipped_quantity: 0, shipped_at: null }, 'Kargo satışı gönderim geri alındı')
+  }
   return offlineUpdate<CargoShipment>(
     'cargo_shipments',
     shipment.id,
@@ -95,25 +217,15 @@ export async function revertCargoShipped(shipment: CargoShipment, status: CargoS
 }
 
 /**
- * Henüz gönderilmemiş bir kargo silinince (iptal) stoktan düşülen ürün geri
- * eklenir. Gönderilmiş bir kargonun kaydını silmek sadece listeyi temizler —
- * ürün gerçekten gitti, stoğa dönmez. Düzenlemede ürün kargodan çıkarılınca
- * returnStock: true ile her durumda geri eklenir.
+ * Henüz gönderilmemiş bir kargo silinince (iptal) ürün stoğa geri eklenir ve carideki satış kaldırılır.
+ * Gönderilmiş bir kargonun kaydını silmek sadece listeyi temizler — ürün gerçekten gitti, satış ve stok
+ * yerinde kalır. Düzenlemede ürün kargodan çıkarılınca returnStock: true ile her durumda geri alınır.
  */
 export async function deleteCargoShipment(
   shipment: CargoShipment,
   { returnStock = shipment.status !== 'gonderildi' }: { returnStock?: boolean } = {},
 ): Promise<void> {
-  if (returnStock && shipment.product_id && shipment.quantity > 0) {
-    await recordStockMovement({
-      product_id: shipment.product_id,
-      movement_type: 'return',
-      quantity: shipment.quantity,
-      reason: 'Kargo kaydı silindi',
-      customer_id: shipment.customer_id,
-      note: `${shipment.recipient_name} kargosu silindi — stoğa geri eklendi`,
-    })
-  }
+  if (returnStock) await unbookItem(shipment)
   if (shipment.reminder_id) {
     await deleteReminder(shipment.reminder_id).catch(() => {})
   }

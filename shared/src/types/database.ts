@@ -601,6 +601,9 @@ export interface CargoShipment {
   reminder_id: string | null
   created_by: string | null
   shipped_at: string | null
+  sales_rep_id: string | null
+  payment_due: string | null
+  sale_id: string | null
   created_at: string
   updated_at: string
 }
