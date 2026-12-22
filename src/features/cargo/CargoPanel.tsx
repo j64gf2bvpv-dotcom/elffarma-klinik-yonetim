@@ -37,7 +37,6 @@ const statusTriggerClass: Record<CargoStatus, string> = {
  * isteği, 2026-08-24 — önceden sadece ileri yönde, ok/onay ikonlarıyla
  * değiştirilebiliyordu, "Gönderildi"ye geldikten sonra geri dönüş hiç yoktu).
  * Stok kargo kaydı girildiği an düşülür; durum değişikliği stoğu etkilemez (2026-12-22).
- * hareketi tetikler (bkz. hooks.ts/api.ts).
  */
 export function CargoPanel() {
   const { data: shipments = [], isLoading } = useCargoShipments()
