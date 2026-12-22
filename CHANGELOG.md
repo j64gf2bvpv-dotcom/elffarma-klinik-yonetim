@@ -3,6 +3,9 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.540] - 2026-12-22
+- Kargo ↔ Stok bağlantısı: kargoya girilen ürün artık kayıt anında stoktan düşülüyor (Gönderildi beklenmiyor); gönderilmemiş kargo silinince stoğa geri ekleniyor, stok tablosu anında güncelleniyor.
+
 ## [2.17.539] - 2026-12-21
 - Kargo: Düzenle artık kargonun tamamını açıyor — doktor/alıcı bilgileri ve tüm ürünler tek pencerede; ürün eklenip çıkarılabiliyor, gönderilmiş kargoda stok farkı otomatik düzeltiliyor.
 

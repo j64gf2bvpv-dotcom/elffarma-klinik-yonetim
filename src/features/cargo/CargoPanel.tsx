@@ -36,7 +36,7 @@ const statusTriggerClass: Record<CargoStatus, string> = {
  * "Durum" bir Select ile HER yöne serbestçe değiştirilebilir (kullanıcı
  * isteği, 2026-08-24 — önceden sadece ileri yönde, ok/onay ikonlarıyla
  * değiştirilebiliyordu, "Gönderildi"ye geldikten sonra geri dönüş hiç yoktu).
- * "Gönderildi"ye geçmek gerçek bir stok çıkışı, geri dönmek ise bir iade
+ * Stok kargo kaydı girildiği an düşülür; durum değişikliği stoğu etkilemez (2026-12-22).
  * hareketi tetikler (bkz. hooks.ts/api.ts).
  */
 export function CargoPanel() {
@@ -66,7 +66,7 @@ export function CargoPanel() {
   async function handleDeleteMany(list: CargoShipment[], label: string) {
     if (list.length === 0) return
     if (
-      !(await confirm(`${label} — ${list.length} kargo kaydı silinsin mi? (Gönderilmiş kargoların stok çıkışı geri alınmaz, sadece kayıt silinir.)`, {
+      !(await confirm(`${label} — ${list.length} kargo kaydı silinsin mi? (Gönderilmemiş kargoların ürünleri stoğa geri eklenir; gönderilmişlerin sadece kaydı silinir.)`, {
         title: 'Tümünü Sil',
         confirmLabel: 'Tümünü Sil',
         variant: 'destructive',

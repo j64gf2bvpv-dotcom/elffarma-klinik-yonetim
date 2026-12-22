@@ -43,6 +43,19 @@ export async function createCargoShipment(input: CargoShipmentInput): Promise<Ca
     })
     reminderId = reminder.id
   }
+  // Ürün kargoya girildiği an stoktan düşülür — durum ne olursa olsun
+  // (kullanıcı isteği, 2026-12-22: "kargoya girdiğim ürünleri stoktan düşmen
+  // lazım, birbiriyle bağlantılı çalışmalı"). Silinince geri eklenir.
+  if (input.product_id && input.quantity > 0) {
+    await recordStockMovement({
+      product_id: input.product_id,
+      movement_type: 'out',
+      quantity: input.quantity,
+      reason: 'Kargo kaydı',
+      customer_id: input.customer_id ?? null,
+      note: `${input.recipient_name} adresine kargo`,
+    })
+  }
   return offlineInsert<CargoShipment>(
     'cargo_shipments',
     { ...input, created_by: createdBy, reminder_id: reminderId },
@@ -55,24 +68,10 @@ export async function updateCargoShipment(id: string, input: Partial<CargoShipme
 }
 
 /**
- * "Gönderildi" olarak işaretlemek — ürün bağlıysa (product_id) stoktan
- * gerçek bir çıkış hareketi olarak düşülür (CLAUDE.md kuralı: current_quantity
- * sadece record_stock_movement RPC'si üzerinden değişir). Sadece
- * 'bekletiliyor'/'gonderilecek' → 'gonderildi' geçişinde çağrılmalı — aynı
- * kargoyu iki kez "gönderildi" yapmak stoktan iki kez düşürmesin diye çağıran
- * taraf (hooks.ts) zaten-gönderilmiş bir kaydı tekrar göndermiyor.
+ * "Gönderildi" olarak işaretlemek — sadece durum değişir. Stok, kargo kaydı
+ * girildiği an (createCargoShipment) zaten düşülüyor (2026-12-22).
  */
 export async function markCargoShipped(shipment: CargoShipment): Promise<CargoShipment> {
-  if (shipment.product_id) {
-    await recordStockMovement({
-      product_id: shipment.product_id,
-      movement_type: 'out',
-      quantity: shipment.quantity,
-      reason: 'Kargo gönderimi',
-      customer_id: shipment.customer_id,
-      note: `${shipment.recipient_name} adresine kargo`,
-    })
-  }
   return offlineUpdate<CargoShipment>(
     'cargo_shipments',
     shipment.id,
@@ -85,24 +84,8 @@ export async function updateCargoShipmentStatus(id: string, status: CargoStatus)
   return offlineUpdate<CargoShipment>('cargo_shipments', id, { status }, 'Kargo durumu güncelleme')
 }
 
-/**
- * "Gönderildi" durumundan geri dönüş (ör. yanlışlıkla işaretlenmiş) — ürün
- * bağlıysa markCargoShipped'de düşülen stok bir 'return' hareketiyle geri
- * eklenir, sadece durum alanını değiştirmek stoğu kalıcı olarak eksik
- * bırakırdı (kullanıcı isteği, 2026-08-24: "durumu değiştirme düzenleme
- * olsun" — sadece ileri değil, geri de alınabilmeli).
- */
+/** "Gönderildi" durumundan geri dönüş — sadece durum; stok kayıtla birlikte düşülmüş durumda kalır. */
 export async function revertCargoShipped(shipment: CargoShipment, status: CargoStatus): Promise<CargoShipment> {
-  if (shipment.product_id) {
-    await recordStockMovement({
-      product_id: shipment.product_id,
-      movement_type: 'return',
-      quantity: shipment.quantity,
-      reason: 'Kargo durumu geri alındı',
-      customer_id: shipment.customer_id,
-      note: `${shipment.recipient_name} — "Gönderildi" işareti kaldırıldı`,
-    })
-  }
   return offlineUpdate<CargoShipment>(
     'cargo_shipments',
     shipment.id,
@@ -111,7 +94,26 @@ export async function revertCargoShipped(shipment: CargoShipment, status: CargoS
   )
 }
 
-export async function deleteCargoShipment(shipment: CargoShipment): Promise<void> {
+/**
+ * Henüz gönderilmemiş bir kargo silinince (iptal) stoktan düşülen ürün geri
+ * eklenir. Gönderilmiş bir kargonun kaydını silmek sadece listeyi temizler —
+ * ürün gerçekten gitti, stoğa dönmez. Düzenlemede ürün kargodan çıkarılınca
+ * returnStock: true ile her durumda geri eklenir.
+ */
+export async function deleteCargoShipment(
+  shipment: CargoShipment,
+  { returnStock = shipment.status !== 'gonderildi' }: { returnStock?: boolean } = {},
+): Promise<void> {
+  if (returnStock && shipment.product_id && shipment.quantity > 0) {
+    await recordStockMovement({
+      product_id: shipment.product_id,
+      movement_type: 'return',
+      quantity: shipment.quantity,
+      reason: 'Kargo kaydı silindi',
+      customer_id: shipment.customer_id,
+      note: `${shipment.recipient_name} kargosu silindi — stoğa geri eklendi`,
+    })
+  }
   if (shipment.reminder_id) {
     await deleteReminder(shipment.reminder_id).catch(() => {})
   }

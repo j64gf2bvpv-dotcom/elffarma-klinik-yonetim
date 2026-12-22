@@ -49,8 +49,8 @@ function emptyRow(): ProductRow {
  * isteği, 2026-08-24) — her satır ayrı bir kargo kaydı olarak kaydedilir
  * (aynı alıcı/adres/tarih bilgisiyle), tablo ve durum/stok mantığı zaten
  * ürün başına çalıştığı için şema değişikliği gerekmiyor. Her ürün seçilince
- * kendi stok bağlantısı kurulur — "Gönderildi" işaretlenince o ürün üzerinden
- * gerçek bir stok çıkışı yapılır (bkz. api.ts markCargoShipped).
+ * kendi stok bağlantısı kurulur — kayıt girildiği an o ürün stoktan düşülür,
+ * silinince geri eklenir (bkz. api.ts createCargoShipment/deleteCargoShipment).
  */
 export function CargoForm() {
   const [open, setOpen] = React.useState(false)
@@ -202,11 +202,10 @@ export function CargoForm() {
 
 /**
  * Var olan bir kargo kaydını düzenler — kullanıcı isteğiyle (2026-08-24,
- * "kargo kısmında düzenleme kısmı yok"). Kayıt zaten "Gönderildi" işaretliyse
- * (stok o an zaten düşülmüş) ürün/miktar değişince eski ürün/miktarın stok
+ * "kargo kısmında düzenleme kısmı yok"). Stok kayıt girilirken düşüldüğü
+ * için ürün/miktar değişince eski ürün/miktarın stok
  * etkisi geri alınıp yenisi uygulanır — CongressShipmentsPanel'deki
- * EditShipmentDialog ile aynı desen. Henüz gönderilmemiş kayıtlarda stok hiç
- * düşülmediği için sadece alanlar güncellenir, stok hareketi tetiklenmez.
+ * EditShipmentDialog ile aynı desen.
  * Müşteri seçilince alıcı bilgilerini CargoForm'daki gibi otomatik doldurmuyor
  * — düzenlemede zaten elle girilmiş/özelleştirilmiş bilgilerin sessizce
  * ezilmemesi için.
@@ -259,7 +258,7 @@ export function EditCargoDialog({
 
     const productChanged = productId !== shipment.product_id
     const quantityChanged = qty !== shipment.quantity
-    if (shipment.status === 'gonderildi' && shipment.product_id && (productChanged || quantityChanged)) {
+    if (shipment.product_id && (productChanged || quantityChanged)) {
       if (productChanged) {
         await recordMovement.mutateAsync({
           product_id: shipment.product_id,
@@ -324,11 +323,7 @@ export function EditCargoDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Kargo Kaydını Düzenle</DialogTitle>
-          {shipment.status === 'gonderildi' && (
-            <DialogDescription>
-              Bu kayıt zaten "Gönderildi" işaretli — ürün ya da miktar değiştirirseniz stok farkı otomatik düzeltilir.
-            </DialogDescription>
-          )}
+          <DialogDescription>Ürün ya da miktar değiştirirseniz stok farkı otomatik düzeltilir.</DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="grid gap-4">
           <div className="grid gap-1.5">
@@ -394,8 +389,8 @@ type GroupRow = ProductRow & { shipment?: CargoShipment }
  * Bir alıcının kargosunun TAMAMINI düzenler — doktor bilgileri (alıcı, telefon,
  * adres, tarih, not) ve bütün ürün satırları tek pencerede (kullanıcı isteği,
  * 2026-12-21: "düzenlemeler için doktor bilgi ve ürün bilgi kısmının tamamı
- * açılsın"). Ürün eklenebilir/çıkarılabilir/değiştirilebilir. Kargo zaten
- * "Gönderildi" ise stok farkları otomatik düzeltilir: çıkarılan ürün stoğa
+ * açılsın"). Ürün eklenebilir/çıkarılabilir/değiştirilebilir. Stok farkları
+ * otomatik düzeltilir: çıkarılan ürün stoğa
  * geri eklenir, eklenen ürün stoktan düşülür, miktar farkı uygulanır.
  */
 export function EditCargoGroupDialog({
@@ -454,10 +449,7 @@ export function EditCargoGroupDialog({
       // Çıkarılan ürünler
       for (const sh of group) {
         if (keptIds.has(sh.id)) continue
-        if (sh.status === 'gonderildi' && sh.product_id) {
-          await recordStockMovement({ product_id: sh.product_id, movement_type: 'return', quantity: sh.quantity, reason: 'Kargo düzenlendi — ürün kargodan çıkarıldı', note: recipientName })
-        }
-        await deleteCargoShipment(sh)
+        await deleteCargoShipment(sh, { returnStock: true })
       }
       for (const r of validRows) {
         const qty = Number(r.quantity)
@@ -465,7 +457,7 @@ export function EditCargoGroupDialog({
         const productName = r.product?.name ?? r.shipment?.product_name ?? ''
         const sh = r.shipment
         if (sh) {
-          if (sh.status === 'gonderildi' && sh.product_id && productId) {
+          if (sh.product_id && productId) {
             if (productId !== sh.product_id) {
               await recordStockMovement({ product_id: sh.product_id, movement_type: 'return', quantity: sh.quantity, reason: 'Kargo düzenlendi — eski ürün iptal edildi', note: recipientName })
               await recordStockMovement({ product_id: productId, movement_type: 'out', quantity: qty, reason: 'Kargo düzenlendi — yeni ürün', note: recipientName })
@@ -498,11 +490,7 @@ export function EditCargoGroupDialog({
       <DialogContent className="max-h-[92vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Kargoyu Düzenle</DialogTitle>
-          {allShipped && (
-            <DialogDescription>
-              Bu kargo "Gönderildi" — ürün ekler, çıkarır ya da miktar değiştirirseniz stok farkı otomatik düzeltilir.
-            </DialogDescription>
-          )}
+          <DialogDescription>Ürün ekler, çıkarır ya da miktar değiştirirseniz stok farkı otomatik düzeltilir.</DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="grid gap-4">
           <div className="grid gap-1.5">
