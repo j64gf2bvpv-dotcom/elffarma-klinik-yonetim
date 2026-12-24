@@ -3,6 +3,9 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.547] - 2026-12-24
+- Kargo: Doktorun Bakiyesi elle giriliyor (Cari Kart bakiyesi tek tıkla kutuya alınabilir); en altta ve listede Kalan Bakiye = önceki bakiye + kargo − ödenen.
+
 ## [2.17.546] - 2026-12-24
 - Kargo penceresi: ürünlerin üstünde doktorun cari bakiyesi; her ürünün fiyatının yanında Ödendi/Ödenmedi/Kısmi seçimi; en altta Önceki Bakiye + Bu Kargo − Ödenen = Kalan Bakiye. Cariye aynı rakamlarla işleniyor.
 

@@ -20,6 +20,8 @@ export interface CargoShipmentInput {
   note?: string | null
   sales_rep_id?: string | null
   payment_due?: string | null
+  /** Doktorun elle girilen önceki bakiyesi (kargonun her kaleminde aynı) */
+  previous_balance?: number | null
   /** Kalemin birim fiyatı — cariye işlenen satışın fiyatı (elle girilir) */
   unit_price?: number | null
 }

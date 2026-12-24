@@ -731,6 +731,8 @@ export interface CargoShipment {
   payment_id: string | null
   /** Bağlı tahsilatın tutarı — kısmi ödeme (2026-12-24) */
   paid_amount: number | null
+  /** Doktorun elle girilen önceki bakiyesi (2026-12-24) */
+  previous_balance: number | null
   created_at: string
   updated_at: string
 }

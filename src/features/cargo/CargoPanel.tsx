@@ -142,7 +142,9 @@ export function CargoPanel() {
                 const note = group.find((g) => g.note)?.note
                 const total = group.reduce((t, g) => t + cargoItemAmount(g), 0)
                 const rest = group.reduce((t, g) => t + cargoItemAmount(g) - cargoItemPaid(g), 0)
-                const priced = group.some((g) => Number(g.unit_price ?? 0) > 0)
+                const prev = Number(group.find((g) => g.previous_balance != null)?.previous_balance ?? 0)
+                const priced = group.some((g) => Number(g.unit_price ?? 0) > 0) || Math.abs(prev) > 0.005
+                const balance = prev + rest
                 return (
                   <TableRow key={first.id}>
                     <TableCell className="align-middle font-medium">
@@ -193,10 +195,12 @@ export function CargoPanel() {
                         <span className="text-muted-foreground">—</span>
                       ) : (
                         <>
-                          <p className={cn('font-semibold tabular-nums', rest > 0.005 ? 'text-destructive' : 'text-success')}>
-                            {rest > 0.005 ? money(rest) : 'Ödendi'}
+                          <p className={cn('font-semibold tabular-nums', balance > 0.005 ? 'text-destructive' : 'text-success')}>
+                            {Math.abs(balance) > 0.005 ? money(balance) : 'Ödendi'}
                           </p>
-                          <p className="text-muted-foreground text-xs tabular-nums">Toplam {money(total)}</p>
+                          <p className="text-muted-foreground text-xs tabular-nums">
+                            {Math.abs(prev) > 0.005 && `Önceki ${money(prev)} · `}Kargo {money(total)}
+                          </p>
                         </>
                       )}
                     </TableCell>
