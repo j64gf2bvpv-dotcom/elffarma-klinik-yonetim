@@ -3,6 +3,9 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.555] - 2026-12-24
+- Kargo listesi: "Durum" başlığı "Kargo Durumu" oldu.
+
 ## [2.17.554] - 2026-12-24
 - Kargo listesi: Vade / Not sütunu genişletildi (not okunuyor), başlıklar tek satır.
 

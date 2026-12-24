@@ -118,7 +118,7 @@ export function CargoPanel() {
                 <TableHead>Tarih</TableHead>
                 <TableHead>Vade / Not</TableHead>
                 <TableHead className="text-right">Kalan Bakiye</TableHead>
-                <TableHead>Durum</TableHead>
+                <TableHead>Kargo Durumu</TableHead>
                 <TableHead className="text-center">İşlem</TableHead>
               </TableRow>
             </TableHeader>
