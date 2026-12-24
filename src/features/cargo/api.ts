@@ -116,13 +116,24 @@ async function unbookItem(sh: CargoShipment): Promise<void> {
 /** Kalemin tutarı (adet × birim fiyat) */
 export const cargoItemAmount = (sh: Pick<CargoShipment, 'quantity' | 'unit_price'>) => sh.quantity * Number(sh.unit_price ?? 0)
 
+/** Kalem için ödenen tutar — tahsilat yoksa 0; eski kayıtlarda tutar yazılmamışsa tamamı ödendi sayılır */
+export const cargoItemPaid = (sh: Pick<CargoShipment, 'quantity' | 'unit_price' | 'payment_id' | 'paid_amount'>) =>
+  sh.payment_id ? Number(sh.paid_amount ?? cargoItemAmount(sh)) : 0
+
+export type CargoPayState = 'paid' | 'unpaid' | 'partial'
+export function cargoPayState(sh: Pick<CargoShipment, 'quantity' | 'unit_price' | 'payment_id' | 'paid_amount'>): CargoPayState {
+  const paid = cargoItemPaid(sh)
+  if (paid <= 0) return 'unpaid'
+  return paid + 0.005 >= cargoItemAmount(sh) ? 'paid' : 'partial'
+}
+
 /**
  * Yeni kargo kalemi. Gönderim tarihi girilirse Hatırlatmalar'da (dolayısıyla Ajanda'da) görünsün diye bağlı bir
  * hatırlatma da oluşturuluyor. Ürün kayıt anında stoktan düşer ve doktorun carisine satış olarak işlenir
  * (kullanıcı isteği, 2026-12-22: "kargoya girdiğim ürünleri stoktan düşmen lazım, birbiriyle bağlantılı çalışmalı").
- * paid: true verilirse kalemin tutarı kadar tahsilat da cariye yazılır.
+ * paidAmount verilirse o tutar kadar tahsilat da cariye yazılır (tamamı ya da kısmi ödeme).
  */
-export async function createCargoShipment(input: CargoShipmentInput, opts: { paid?: boolean } = {}): Promise<CargoShipment> {
+export async function createCargoShipment(input: CargoShipmentInput, opts: { paidAmount?: number } = {}): Promise<CargoShipment> {
   const createdBy = await getCurrentUserId()
   const customerId = await ensureCargoCustomer(input)
   let reminderId: string | null = null
@@ -141,7 +152,7 @@ export async function createCargoShipment(input: CargoShipmentInput, opts: { pai
     { ...input, customer_id: customerId, sale_id: saleId, created_by: createdBy, reminder_id: reminderId },
     `Kargo: ${input.recipient_name}`,
   )
-  return opts.paid ? setCargoItemPaid(created, true) : created
+  return opts.paidAmount ? setCargoItemPayment({ ...created, payment_id: null }, opts.paidAmount) : created
 }
 
 async function fetchSale(id: string): Promise<Sale | null> {
@@ -155,7 +166,7 @@ async function fetchSale(id: string): Promise<Sale | null> {
  * değişince eski satış silinip yenisi açılır. Satışı olmayan eski kalemlere fiyat girilince stoğa tekrar
  * dokunmadan cariye satış olarak eklenir (stok o kalemde zaten düşülmüştü).
  */
-export async function updateCargoItem(sh: CargoShipment, input: CargoShipmentInput, opts: { paid?: boolean } = {}): Promise<CargoShipment> {
+export async function updateCargoItem(sh: CargoShipment, input: CargoShipmentInput, opts: { paidAmount?: number } = {}): Promise<CargoShipment> {
   const customerId = await ensureCargoCustomer(input)
   const productChanged = (input.product_id ?? null) !== (sh.product_id ?? null)
   const customerChanged = (customerId ?? null) !== (sh.customer_id ?? null)
@@ -214,46 +225,49 @@ export async function updateCargoItem(sh: CargoShipment, input: CargoShipmentInp
     'Kargo güncelleme',
   )
   saved = { ...sh, ...saved }
-  const wasPaid = !!sh.payment_id
-  const wantPaid = opts.paid ?? wasPaid
-  if (wasPaid && wantPaid) {
-    // Ödenmiş kalemin tutarı/doktoru değiştiyse tahsilat da düzeltilir
-    const amount = cargoItemAmount(saved)
-    if (amount !== cargoItemAmount(sh) || customerChanged) {
-      saved = await setCargoItemPaid(saved, false)
-      saved = await setCargoItemPaid(saved, true)
-    }
-  } else if (wasPaid !== wantPaid) {
-    saved = await setCargoItemPaid(saved, wantPaid)
+  // Ödenen tutar değiştiyse ya da doktor değiştiyse tahsilat yeniden yazılır
+  const current = cargoItemPaid(sh)
+  const wanted = opts.paidAmount ?? current
+  if (Math.abs(wanted - current) > 0.005 || (customerChanged && current > 0)) {
+    saved = await setCargoItemPayment(saved, wanted)
   }
   return saved
 }
 
 /**
- * Kalemi Ödendi/Ödenmedi yapar (kullanıcı isteği, 2026-12-24). Ödendi: kalemin tutarı kadar tahsilat doktorun
- * carisine yazılır (Tahsilatlar ve Cari Kart'ta görünür); Ödenmedi: o tahsilat silinir. Böylece kargodaki kalan
- * bakiye ile carideki bakiye hep aynı kayıtlardan hesaplanır.
+ * Kalemin ödenen tutarını ayarlar (kullanıcı isteği, 2026-12-24: "ödendi / ödenmedi / kalan bakiye"). Eski
+ * tahsilat silinir, tutar > 0 ise o tutar kadar yeni tahsilat doktorun carisine yazılır (Tahsilatlar ve Cari Kart'ta
+ * görünür). Tutar kalemin toplamını geçemez. Böylece kargodaki kalan bakiye ile carideki bakiye aynı kayıtlardan
+ * hesaplanır.
  */
-export async function setCargoItemPaid(sh: CargoShipment, paid: boolean): Promise<CargoShipment> {
-  if (paid === !!sh.payment_id) return sh
-  if (paid) {
-    const amount = cargoItemAmount(sh)
-    if (!sh.customer_id) throw new Error('Ödendi işareti için doktor (Cari Kart) seçilmeli')
-    if (amount <= 0) throw new Error(`${sh.product_name} için önce fiyat girin`)
+export async function setCargoItemPayment(sh: CargoShipment, amount: number): Promise<CargoShipment> {
+  const total = cargoItemAmount(sh)
+  const next = Math.max(0, Math.min(Math.round(amount * 100) / 100, total))
+  if (next > 0) {
+    if (!sh.customer_id) throw new Error('Ödeme için doktor (Cari Kart) seçilmeli')
+    if (total <= 0) throw new Error(`${sh.product_name} için önce fiyat girin`)
+  }
+  if (sh.payment_id) await deletePayment(sh.payment_id).catch(() => {})
+  let paymentId: string | null = null
+  if (next > 0) {
     const payment = await createPayment({
-      customer_id: sh.customer_id,
-      amount,
+      customer_id: sh.customer_id!,
+      amount: next,
       payment_method: 'havale',
-      description: `Kargo: ${sh.product_name} × ${sh.quantity}`,
+      description: `Kargo: ${sh.product_name} × ${sh.quantity}${next < total ? ' (kısmi ödeme)' : ''}`,
       paid_at: new Date().toISOString(),
       sales_rep_id: sh.sales_rep_id ?? null,
     })
-    const saved = await offlineUpdate<CargoShipment>('cargo_shipments', sh.id, { payment_id: payment.id }, 'Kargo ödendi')
-    return { ...sh, ...saved, payment_id: payment.id }
+    paymentId = payment.id
   }
-  await deletePayment(sh.payment_id!).catch(() => {})
-  const saved = await offlineUpdate<CargoShipment>('cargo_shipments', sh.id, { payment_id: null }, 'Kargo ödenmedi')
-  return { ...sh, ...saved, payment_id: null }
+  const patch = { payment_id: paymentId, paid_amount: paymentId ? next : null }
+  const saved = await offlineUpdate<CargoShipment>('cargo_shipments', sh.id, patch, 'Kargo ödeme')
+  return { ...sh, ...saved, ...patch }
+}
+
+/** Tamamı ödendi / hiç ödenmedi kısayolu */
+export function setCargoItemPaid(sh: CargoShipment, paid: boolean): Promise<CargoShipment> {
+  return setCargoItemPayment(sh, paid ? cargoItemAmount(sh) : 0)
 }
 
 export async function updateCargoShipment(id: string, input: Partial<CargoShipmentInput>): Promise<CargoShipment> {

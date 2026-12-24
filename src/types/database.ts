@@ -729,6 +729,8 @@ export interface CargoShipment {
   unit_price: number | null
   /** Doluysa kalem ödendi: doktorun carisine işlenmiş tahsilat (2026-12-24) */
   payment_id: string | null
+  /** Bağlı tahsilatın tutarı — kısmi ödeme (2026-12-24) */
+  paid_amount: number | null
   created_at: string
   updated_at: string
 }

@@ -6,7 +6,7 @@ import {
   updateCargoShipment,
   updateCargoShipmentStatus,
   markCargoShipped,
-  setCargoItemPaid,
+  setCargoItemPayment,
   revertCargoShipped,
   deleteCargoShipment,
   type CargoShipmentInput,
@@ -132,17 +132,14 @@ export function useUpdateCargoStatusMany() {
   })
 }
 
-/** Kargo kalemini Ödendi/Ödenmedi yapar — tahsilat doktorun carisine yazılır/silinir (2026-12-24). */
-export function useSetCargoItemPaid() {
+/** Kargo kaleminin ödenen tutarını ayarlar — tahsilat doktorun carisine yazılır/silinir (2026-12-24). */
+export function useSetCargoItemPayment() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async ({ shipments, paid }: { shipments: CargoShipment[]; paid: boolean }) => {
-      for (const sh of shipments) await setCargoItemPaid(sh, paid)
-      return paid
-    },
-    onSuccess: (paid) => {
+    mutationFn: ({ shipment, amount }: { shipment: CargoShipment; amount: number }) => setCargoItemPayment(shipment, amount),
+    onSuccess: () => {
       invalidateCargo(queryClient)
-      toast.success(paid ? 'Ödendi — tahsilat cariye işlendi' : 'Ödenmedi — tahsilat cariden kaldırıldı')
+      toast.success('Ödeme güncellendi — cariye işlendi')
     },
     onError: (error: Error) => {
       invalidateCargo(queryClient)

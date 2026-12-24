@@ -10,8 +10,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useSalesReps } from '@/features/salesReps/hooks'
 import { useConfirmDialog } from '@/hooks/useConfirmDialog'
 import { CargoForm, EditCargoGroupDialog } from './CargoForm'
-import { useCargoShipments, useUpdateCargoStatusMany, useDeleteCargoShipment, useDeleteCargoShipments, useSetCargoItemPaid } from './hooks'
-import { cargoItemAmount } from './api'
+import { useCargoShipments, useUpdateCargoStatusMany, useDeleteCargoShipment, useDeleteCargoShipments } from './hooks'
+import { cargoItemAmount, cargoItemPaid } from './api'
+import { PaymentStatusControl } from './PaymentStatusControl'
 import type { CargoShipment, CargoStatus } from '@/types/database'
 import { cn } from '@/lib/utils'
 
@@ -45,7 +46,6 @@ export function CargoPanel() {
   const { data: shipments = [], isLoading } = useCargoShipments()
   const { data: salesReps = [] } = useSalesReps()
   const updateStatusMany = useUpdateCargoStatusMany()
-  const setPaid = useSetCargoItemPaid()
   const deleteMutation = useDeleteCargoShipment()
   const deleteManyMutation = useDeleteCargoShipments()
   // Düzenlenen kargo, grubun ilk kaydının id'siyle tutulur
@@ -141,7 +141,7 @@ export function CargoPanel() {
                 const due = group.find((g) => g.payment_due)?.payment_due
                 const note = group.find((g) => g.note)?.note
                 const total = group.reduce((t, g) => t + cargoItemAmount(g), 0)
-                const rest = group.reduce((t, g) => t + (g.payment_id ? 0 : cargoItemAmount(g)), 0)
+                const rest = group.reduce((t, g) => t + cargoItemAmount(g) - cargoItemPaid(g), 0)
                 const priced = group.some((g) => Number(g.unit_price ?? 0) > 0)
                 return (
                   <TableRow key={first.id}>
@@ -158,18 +158,9 @@ export function CargoPanel() {
                             {Number(sh.unit_price ?? 0) > 0 && (
                               <>
                                 <span className="text-foreground tabular-nums">· {money(cargoItemAmount(sh))}</span>
-                                <button
-                                  type="button"
-                                  disabled={setPaid.isPending}
-                                  title={sh.payment_id ? 'Ödenmedi yap — tahsilat cariden kaldırılır' : 'Ödendi yap — tutar tahsilat olarak cariye yazılır'}
-                                  onClick={() => setPaid.mutate({ shipments: [sh], paid: !sh.payment_id })}
-                                  className={cn(
-                                    'ml-1 rounded-full border px-2 py-0.5 text-xs font-medium',
-                                    sh.payment_id ? 'border-success/40 bg-success/10 text-success' : 'border-destructive/30 bg-destructive/5 text-destructive',
-                                  )}
-                                >
-                                  {sh.payment_id ? 'Ödendi' : 'Ödenmedi'}
-                                </button>
+                                <span className="ml-1">
+                                  <PaymentStatusControl shipment={sh} />
+                                </span>
                               </>
                             )}
                             {group.length > 1 && (
@@ -202,8 +193,8 @@ export function CargoPanel() {
                         <span className="text-muted-foreground">—</span>
                       ) : (
                         <>
-                          <p className={cn('font-semibold tabular-nums', rest > 0 ? 'text-destructive' : 'text-success')}>
-                            {rest > 0 ? money(rest) : 'Ödendi'}
+                          <p className={cn('font-semibold tabular-nums', rest > 0.005 ? 'text-destructive' : 'text-success')}>
+                            {rest > 0.005 ? money(rest) : 'Ödendi'}
                           </p>
                           <p className="text-muted-foreground text-xs tabular-nums">Toplam {money(total)}</p>
                         </>

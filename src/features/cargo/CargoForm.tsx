@@ -16,7 +16,6 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { Checkbox } from '@/components/ui/checkbox'
 import { CurrencyInput } from '@/components/ui/currency-input'
 import { cn } from '@/lib/utils'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -26,7 +25,17 @@ import { useCustomer } from '@/features/customers/hooks'
 import { useProducts } from '@/features/stock/hooks'
 import { useSalesReps } from '@/features/salesReps/hooks'
 import { formatPhoneTR } from '@/lib/personFormat'
-import { createCargoShipment, deleteCargoShipment, markCargoShipped, updateCargoItem, type CargoShipmentInput } from './api'
+import {
+  cargoItemPaid,
+  cargoPayState,
+  createCargoShipment,
+  deleteCargoShipment,
+  markCargoShipped,
+  updateCargoItem,
+  type CargoPayState,
+  type CargoShipmentInput,
+} from './api'
+import { payStateClass } from './payState'
 import type { CargoShipment, Customer, Product } from '@/types/database'
 
 let rowIdCounter = 0
@@ -41,12 +50,14 @@ interface ProductRow {
   quantity: string
   /** Birim fiyat — ürün seçilince doktorun faturalı/faturasız fiyatıyla dolar, elle değiştirilir */
   price: number | undefined
-  paid: boolean
+  /** Ödeme: tamamı / hiç / kısmi (paidAmount kadar) */
+  pay: CargoPayState
+  paidAmount: number | undefined
   shipment?: CargoShipment
 }
 
 function emptyRow(): ProductRow {
-  return { id: nextRowId(), product: undefined, quantity: '1', price: undefined, paid: false }
+  return { id: nextRowId(), product: undefined, quantity: '1', price: undefined, pay: 'unpaid', paidAmount: undefined }
 }
 
 /** Supabase hataları Error değil düz nesne gelir — "[object Object]" yerine asıl mesaj gösterilsin */
@@ -54,6 +65,8 @@ const errText = (err: unknown) => (err && typeof err === 'object' && 'message' i
 
 const money = (n: number) => `${n.toLocaleString('tr-TR', { maximumFractionDigits: 2 })} ₺`
 const rowAmount = (r: ProductRow) => (Number(r.quantity) || 0) * (r.price ?? 0)
+const rowPaid = (r: ProductRow) => (r.pay === 'paid' ? rowAmount(r) : r.pay === 'partial' ? Math.min(r.paidAmount ?? 0, rowAmount(r)) : 0)
+const payLabel: Record<CargoPayState, string> = { paid: 'Ödendi', unpaid: 'Ödenmedi', partial: 'Kısmi ödeme' }
 
 const NO_REP = '__none__'
 
@@ -78,7 +91,7 @@ interface CargoFields {
 /** Kargonun toplamı, ödenen ve kalan bakiyesi — ürünlerin fiyat/ödendi bilgisinden anında hesaplanır */
 function CargoTotals({ rows }: { rows: ProductRow[] }) {
   const total = rows.reduce((t, r) => t + rowAmount(r), 0)
-  const paid = rows.reduce((t, r) => t + (r.paid ? rowAmount(r) : 0), 0)
+  const paid = rows.reduce((t, r) => t + rowPaid(r), 0)
   if (total <= 0) return null
   const rest = total - paid
   return (
@@ -93,7 +106,7 @@ function CargoTotals({ rows }: { rows: ProductRow[] }) {
       </div>
       <div>
         <p className="text-muted-foreground text-xs">Kalan Bakiye</p>
-        <p className={cn('font-semibold tabular-nums', rest > 0 ? 'text-destructive' : 'text-success')}>{money(rest)}</p>
+        <p className={cn('font-semibold tabular-nums', rest > 0.005 ? 'text-destructive' : 'text-success')}>{money(rest)}</p>
       </div>
     </div>
   )
@@ -177,7 +190,7 @@ function CargoFormBody({
       <div className="grid gap-2">
         <Label>Ürünler</Label>
         {rows.map((row) => (
-          <div key={row.id} className="grid grid-cols-[1fr_auto_auto_auto_auto] items-start gap-2">
+          <div key={row.id} className="grid grid-cols-[1fr_auto_auto_auto] items-start gap-2">
             <div className="grid gap-1">
               <ProductCombobox
                 value={row.product?.id ?? row.shipment?.product_id ?? undefined}
@@ -196,16 +209,6 @@ function CargoFormBody({
               onChange={(e) => updateRow(row.id, { quantity: e.target.value })}
             />
             <CurrencyInput className="w-28" placeholder="Fiyat" value={row.price} onChange={(v) => updateRow(row.id, { price: v })} />
-            <label
-              className={cn(
-                'flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-2 text-xs font-medium select-none',
-                row.paid ? 'border-success/40 bg-success/10 text-success' : 'border-destructive/30 bg-destructive/5 text-destructive',
-              )}
-              title="İşaretlenince tutar tahsilat olarak doktorun carisine yazılır"
-            >
-              <Checkbox checked={row.paid} onCheckedChange={(v) => updateRow(row.id, { paid: v === true })} />
-              {row.paid ? 'Ödendi' : 'Ödenmedi'}
-            </label>
             <Button
               type="button"
               variant="ghost"
@@ -216,6 +219,31 @@ function CargoFormBody({
             >
               <X className="size-4" />
             </Button>
+            <div className="col-span-4 -mt-1 mb-1 flex flex-wrap items-center gap-2 text-xs">
+              <span className="text-muted-foreground">Ödeme:</span>
+              {(['paid', 'unpaid', 'partial'] as CargoPayState[]).map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => updateRow(row.id, { pay: st })}
+                  className={cn(
+                    'rounded-full border px-2 py-0.5 font-medium',
+                    row.pay === st ? payStateClass[st] : 'text-muted-foreground border-border',
+                  )}
+                >
+                  {payLabel[st]}
+                </button>
+              ))}
+              {row.pay === 'partial' && (
+                <>
+                  <CurrencyInput className="w-28" placeholder="Ödenen" value={row.paidAmount} onChange={(v) => updateRow(row.id, { paidAmount: v })} />
+                  {rowAmount(row) > 0 && (
+                    <span className="text-warning-foreground font-medium">Kalan {money(Math.max(0, rowAmount(row) - (row.paidAmount ?? 0)))}</span>
+                  )}
+                </>
+              )}
+              {row.pay !== 'unpaid' && rowAmount(row) <= 0 && <span className="text-destructive">Önce fiyat girin</span>}
+            </div>
           </div>
         ))}
         <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => setRows((prev) => [...prev, emptyRow()])}>
@@ -312,7 +340,7 @@ export function CargoForm() {
           product_name: row.product.name,
           quantity: Number(row.quantity),
           unit_price: row.price ?? 0,
-        }, { paid: row.paid })
+        }, { paidAmount: rowPaid(row) })
         customerId = created.customer_id
       }
       toast.success('Kargo kaydı eklendi', { description: 'Stoktan düşüldü ve doktorun carisine işlendi.' })
@@ -336,7 +364,7 @@ export function CargoForm() {
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Yeni Kargo Kaydı</DialogTitle>
-          <DialogDescription>Ürünler stoktan düşülür ve doktorun Cari Kart'ına satış olarak işlenir; "Ödendi" işaretlenen ürünün tutarı tahsilat olarak yazılır.</DialogDescription>
+          <DialogDescription>Ürünler stoktan düşülür ve doktorun Cari Kart'ına satış olarak işlenir; ödenen tutar tahsilat olarak yazılır.</DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="grid gap-4">
           <CargoFormBody customer={customer} fields={fields} setFields={setFields} rows={rows} setRows={setRows} showStockHint />
@@ -390,7 +418,8 @@ export function EditCargoGroupDialog({
       product: undefined,
       quantity: String(sh.quantity),
       price: sh.unit_price ?? undefined,
-      paid: !!sh.payment_id,
+      pay: cargoPayState(sh),
+      paidAmount: cargoItemPaid(sh) || undefined,
     })),
   )
   const [saving, setSaving] = React.useState(false)
@@ -422,8 +451,8 @@ export function EditCargoGroupDialog({
         }
         if (!input.product_id && !r.shipment) continue
         const saved = r.shipment
-          ? await updateCargoItem(r.shipment, input, { paid: r.paid })
-          : await createCargoShipment(input, { paid: r.paid })
+          ? await updateCargoItem(r.shipment, input, { paidAmount: rowPaid(r) })
+          : await createCargoShipment(input, { paidAmount: rowPaid(r) })
         customerId = saved.customer_id
         // Kargonun geri kalanı zaten gönderilmişse yeni eklenen ürün de gönderilmiş sayılır
         if (!r.shipment && allShipped) await markCargoShipped(saved)

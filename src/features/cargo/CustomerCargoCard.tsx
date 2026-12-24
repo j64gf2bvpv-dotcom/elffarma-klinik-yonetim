@@ -5,9 +5,9 @@ import { Truck } from 'lucide-react'
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { cn } from '@/lib/utils'
-import { useCargoShipments, useSetCargoItemPaid } from './hooks'
-import { cargoItemAmount } from './api'
+import { useCargoShipments } from './hooks'
+import { cargoItemAmount, cargoItemPaid } from './api'
+import { PaymentStatusControl } from './PaymentStatusControl'
 import type { CargoStatus } from '@/types/database'
 
 const money = (n: number) => `${n.toLocaleString('tr-TR', { maximumFractionDigits: 2 })} ₺`
@@ -20,14 +20,13 @@ const statusLabel: Record<CargoStatus, string> = { bekletiliyor: 'Bekletiliyor',
  */
 export function CustomerCargoCard({ customerId }: { customerId: string }) {
   const { data: shipments = [] } = useCargoShipments()
-  const setPaid = useSetCargoItemPaid()
   const items = React.useMemo(
     () => shipments.filter((s) => s.customer_id === customerId).sort((a, b) => b.created_at.localeCompare(a.created_at)),
     [shipments, customerId],
   )
   if (items.length === 0) return null
   const total = items.reduce((t, s) => t + cargoItemAmount(s), 0)
-  const paid = items.reduce((t, s) => t + (s.payment_id ? cargoItemAmount(s) : 0), 0)
+  const paid = items.reduce((t, s) => t + cargoItemPaid(s), 0)
   const waiting = items.filter((s) => s.status !== 'gonderildi').reduce((t, s) => t + s.quantity, 0)
 
   return (
@@ -43,7 +42,7 @@ export function CustomerCargoCard({ customerId }: { customerId: string }) {
           <span className="text-success">
             Ödenen <b className="tabular-nums">{money(paid)}</b>
           </span>
-          <span className={total - paid > 0 ? 'text-destructive' : 'text-success'}>
+          <span className={total - paid > 0.005 ? 'text-destructive' : 'text-success'}>
             Kalan Bakiye <b className="tabular-nums">{money(total - paid)}</b>
           </span>
           {waiting > 0 && (
@@ -75,17 +74,7 @@ export function CustomerCargoCard({ customerId }: { customerId: string }) {
                   <TableCell className="text-right tabular-nums">{amount > 0 ? money(amount) : '—'}</TableCell>
                   <TableCell>
                     {amount > 0 ? (
-                      <button
-                        type="button"
-                        disabled={setPaid.isPending}
-                        onClick={() => setPaid.mutate({ shipments: [s], paid: !s.payment_id })}
-                        className={cn(
-                          'rounded-full border px-2 py-0.5 text-xs font-medium',
-                          s.payment_id ? 'border-success/40 bg-success/10 text-success' : 'border-destructive/30 bg-destructive/5 text-destructive',
-                        )}
-                      >
-                        {s.payment_id ? 'Ödendi' : 'Ödenmedi'}
-                      </button>
+                      <PaymentStatusControl shipment={s} />
                     ) : (
                       <span className="text-muted-foreground text-xs">Fiyat yok</span>
                     )}

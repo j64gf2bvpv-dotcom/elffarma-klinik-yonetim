@@ -3,6 +3,9 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.545] - 2026-12-24
+- Kargo ödeme durumu üç seçenekli: Ödendi / Ödenmedi / Kısmi ödeme (ödenen tutar girilir, kalan bakiye gösterilir). Rozete tıklayınca seçiliyor — kargo listesinde ve Cari Kart'ta aynı; ödenen tutar tahsilat olarak cariye yazılıyor.
+
 ## [2.17.544] - 2026-12-24
 - Kargo: her ürüne elle değiştirilebilir fiyat ve Ödendi/Ödenmedi işareti; pencerede Toplam/Ödenen/Kalan Bakiye, listede Kalan Bakiye ve Vade/Not sütunu. Ödendi işareti tutarı tahsilat olarak doktorun carisine yazar, kaldırınca siler.
 - Cari Kart > Finans: Kargo Ürünleri kartı — ürün, tutar, ödendi/ödenmedi, kalan bakiye ve kalan ürün; buradan da ödendi işaretlenebiliyor.
