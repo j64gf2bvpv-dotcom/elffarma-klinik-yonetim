@@ -23,9 +23,9 @@ const statusLabel: Record<CargoStatus, string> = {
 }
 
 /** Hücreler arasında boydan boya yatay/dikey çizgiler, metin hücre içinde sarılır (kullanıcı isteği, 2026-12-24:
- * "aralarında yatay dikey tablolar olsun, karışıyor"). table-fixed + colgroup ile tablo ekrana sığar. */
+ * "aralarında yatay dikey tablolar olsun, karışıyor"). Sütunlar içeriğe göre genişler (kısa değerler tek satır), uzun ad/not hücre içinde sarılır — taşma olmaz. */
 const CARGO_GRID =
-  'table-fixed [&_td]:whitespace-normal [&_td]:break-words [&_th]:whitespace-normal [&_td]:align-middle [&_td]:border-b [&_td]:border-r [&_th]:border-b [&_th]:border-r [&_th:last-child]:border-r-0 [&_td[rowspan]]:border-b-foreground/30 [&_td]:border-foreground/15 [&_th]:border-foreground/15 [&_tbody_tr:last-child_td]:border-b-0'
+  '[&_td]:whitespace-normal [&_th]:whitespace-normal [&_td]:align-middle [&_td]:border-b [&_td]:border-r [&_th]:border-b [&_th]:border-r [&_th:last-child]:border-r-0 [&_td[rowspan]]:border-b-foreground/30 [&_td]:border-foreground/15 [&_th]:border-foreground/15 [&_tbody_tr:last-child_td]:border-b-0'
 
 const money = (n: number) => `${n.toLocaleString('tr-TR', { maximumFractionDigits: 2 })} ₺`
 const fmtDate = (d: string | null | undefined) => (d ? format(new Date(d), 'd MMM yyyy', { locale: trLocale }) : '—')
@@ -108,18 +108,6 @@ export function CargoPanel() {
       <Card>
         <CardContent className="p-0">
           <Table className={CARGO_GRID}>
-            <colgroup>
-              <col className="w-[12%]" />
-              <col className="w-[17%]" />
-              <col className="w-[10%]" />
-              <col className="w-[9%]" />
-              <col className="w-[8%]" />
-              <col className="w-[8%]" />
-              <col className="w-[10%]" />
-              <col className="w-[10%]" />
-              <col className="w-[10%]" />
-              <col className="w-[6%]" />
-            </colgroup>
             <TableHeader>
               <TableRow>
                 <TableHead>Alıcı</TableHead>
@@ -171,10 +159,10 @@ export function CargoPanel() {
                   <TableRow key={sh.id} className={cn('group/item', idx === n - 1 && '[&>td]:border-b-foreground/30!')}>
                     {idx === 0 && (
                       <>
-                        <TableCell rowSpan={n} className="font-semibold">{first.recipient_name}</TableCell>
+                        <TableCell rowSpan={n} className="min-w-32 font-semibold">{first.recipient_name}</TableCell>
                       </>
                     )}
-                    <TableCell>
+                    <TableCell className="min-w-44">
                       <div className="flex items-center justify-between gap-1">
                         <span className="min-w-0">
                           {sh.product_name} <span className="text-muted-foreground">× {sh.quantity}</span>
@@ -198,9 +186,9 @@ export function CargoPanel() {
                     <TableCell className="whitespace-nowrap!">{Number(sh.unit_price ?? 0) > 0 ? <PaymentStatusControl shipment={sh} /> : <span className="text-muted-foreground">—</span>}</TableCell>
                     {idx === 0 && (
                       <>
-                        <TableCell rowSpan={n}>{(repId && repName.get(repId)) || <span className="text-muted-foreground">—</span>}</TableCell>
+                        <TableCell rowSpan={n} className="whitespace-nowrap!">{(repId && repName.get(repId)) || <span className="text-muted-foreground">—</span>}</TableCell>
                         <TableCell rowSpan={n} className="tabular-nums whitespace-nowrap!">{fmtDate(first.ship_date)}</TableCell>
-                        <TableCell rowSpan={n}>
+                        <TableCell rowSpan={n} className="max-w-44">
                           <span className="tabular-nums whitespace-nowrap">{fmtDate(due)}</span>
                           {note && (
                             <p className="text-muted-foreground line-clamp-2 text-xs" title={note}>
@@ -226,7 +214,7 @@ export function CargoPanel() {
                             onValueChange={(value) => updateStatusMany.mutate({ shipments: group, status: value as CargoStatus })}
                             disabled={updateStatusMany.isPending}
                           >
-                            <SelectTrigger className={cn('h-8 w-full font-medium', status && statusTriggerClass[status])}>
+                            <SelectTrigger className={cn('h-8 w-36 font-medium', status && statusTriggerClass[status])}>
                               <SelectValue placeholder="Karışık" />
                             </SelectTrigger>
                             <SelectContent>
