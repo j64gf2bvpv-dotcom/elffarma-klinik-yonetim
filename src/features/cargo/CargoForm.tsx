@@ -151,6 +151,26 @@ function CargoFormBody({
   const set = (k: keyof CargoFields) => (v: string) => setFields((f) => ({ ...f, [k]: v }))
   const updateRow = (id: string, patch: Partial<ProductRow>) => setRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)))
   const cargoTotal = rows.reduce((t, r) => t + rowAmount(r), 0)
+  const { data: products = [] } = useProducts('')
+
+  // Fiyatı boş satırlara ürünün kayıtlı fiyatı kendiliğinden yazılır (kullanıcı isteği, 2026-12-24: "ürünleri ve
+  // adetleri yazdığımda fiyat rakamlarını otomatik yaz, gerekirse ben manuel düzelteyim") — doktor faturalıysa
+  // faturalı, değilse faturasız fiyat. Elle girilmiş fiyata dokunulmaz.
+  React.useEffect(() => {
+    if (products.length === 0) return
+    setRows((prev) => {
+      let changed = false
+      const next = prev.map((r) => {
+        if (r.price != null) return r
+        const product = r.product ?? products.find((p) => p.id === r.shipment?.product_id)
+        const price = priceFor(product, customer)
+        if (!price) return r
+        changed = true
+        return { ...r, price }
+      })
+      return changed ? next : prev
+    })
+  }, [rows, products, customer, setRows])
 
   return (
     <>

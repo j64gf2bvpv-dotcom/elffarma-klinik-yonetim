@@ -3,6 +3,9 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.558] - 2026-12-24
+- Kargo penceresi: fiyatı boş ürünlere kayıtlı fiyat kendiliğinden yazılıyor (doktor faturalıysa faturalı, değilse faturasız fiyat); düzenlemede eski kargolarda da. Elle değiştirilebilir.
+
 ## [2.17.557] - 2026-12-24
 - Kargo: alıcı adının başında hep "Dr." — listede gösterilirken ve kaydederken ekleniyor (zaten varsa tekrar eklenmiyor); mevcut kayıtlar düzeltildi.
 
