@@ -256,7 +256,22 @@ function CargoFormBody({
               value={row.quantity}
               onChange={(e) => updateRow(row.id, { quantity: e.target.value })}
             />
-            <CurrencyInput className="w-28" placeholder="Fiyat" value={row.price} onChange={(v) => updateRow(row.id, { price: v })} />
+            {/* Kutuda satırın TOPLAM tutarı (adet × birim fiyat) — kullanıcı isteği, 2026-12-24: "10 adet girdim, toplamını
+                yaz". Elle değiştirilen toplam adede bölünerek birim fiyata çevrilir; adet değişince toplam yeniden hesaplanır. */}
+            <div className="grid gap-0.5">
+              <CurrencyInput
+                className="w-32"
+                placeholder="Tutar"
+                value={row.price != null ? rowAmount(row) : undefined}
+                onChange={(v) => {
+                  const qty = Number(row.quantity) || 1
+                  updateRow(row.id, { price: v == null ? undefined : Math.round((v / qty) * 100) / 100 })
+                }}
+              />
+              {row.price != null && Number(row.quantity) > 1 && (
+                <span className="text-muted-foreground text-right text-[11px] tabular-nums">birim {money(row.price)}</span>
+              )}
+            </div>
             <Select value={row.pay} onValueChange={(v) => updateRow(row.id, { pay: v as CargoPayState })}>
               <SelectTrigger className={cn('w-32 font-medium', payStateClass[row.pay])} title="Ödeme durumu — cariye tahsilat olarak işlenir">
                 <SelectValue />
