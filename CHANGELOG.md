@@ -3,6 +3,9 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.560] - 2026-12-24
+- Stok: üstteki sekmeler (Ürünler, Günlük Sayım, Kargo…) sürükle-bırak ile yer değiştiriyor; sıra bu bilgisayarda hatırlanıyor.
+
 ## [2.17.559] - 2026-12-24
 - Kargo penceresi: fiyat kutusunda satırın toplam tutarı (adet × birim fiyat) yazıyor, altında birim fiyat; elle girilen toplam adede bölünerek kaydediliyor.
 

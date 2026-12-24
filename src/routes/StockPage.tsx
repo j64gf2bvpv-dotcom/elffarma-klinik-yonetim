@@ -1223,7 +1223,42 @@ const STOCK_TABS: { value: string; label: string; title: string }[] = [
   { value: 'accounts', label: 'Doktor Hesapları', title: 'Doktor Hesapları' },
 ]
 
+/**
+ * Sekmeler sürükle-bırak ile yer değiştirir (kullanıcı isteği, 2026-12-24: "kutucukları kaydırıp yerlerini
+ * değiştirebileyim"). Sıra bu bilgisayarda saklanır; sonradan eklenen sekmeler sona gelir.
+ */
+const TAB_ORDER_KEY = 'stock-tab-order'
+function useStockTabOrder() {
+  const [order, setOrder] = React.useState<string[]>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(TAB_ORDER_KEY) ?? '[]')
+      return Array.isArray(saved) ? saved.filter((v): v is string => typeof v === 'string') : []
+    } catch {
+      return []
+    }
+  })
+  const tabs = React.useMemo(() => {
+    const known = order.map((v) => STOCK_TABS.find((t) => t.value === v)).filter((t): t is (typeof STOCK_TABS)[number] => !!t)
+    return [...known, ...STOCK_TABS.filter((t) => !order.includes(t.value))]
+  }, [order])
+  const move = React.useCallback(
+    (from: string, to: string) => {
+      if (from === to) return
+      const values = tabs.map((t) => t.value)
+      const next = values.filter((v) => v !== from)
+      next.splice(next.indexOf(to) + (values.indexOf(from) < values.indexOf(to) ? 1 : 0), 0, from)
+      setOrder(next)
+      localStorage.setItem(TAB_ORDER_KEY, JSON.stringify(next))
+    },
+    [tabs],
+  )
+  return { tabs, move }
+}
+
 export function StockPage() {
+  const { tabs: stockTabs, move: moveStockTab } = useStockTabOrder()
+  const [draggingTab, setDraggingTab] = React.useState<string | null>(null)
+  const [overTab, setOverTab] = React.useState<string | null>(null)
   const [search, setSearch] = React.useState('')
   const [brandFilter, setBrandFilter] = React.useState<typeof ALL_BRANDS | BrandLine>(ALL_BRANDS)
   // Kaydırırken hangi satırla ilgilendiğini kaybetmemek için tıklanan satır
@@ -1364,11 +1399,42 @@ export function StockPage() {
         {/* Tek ince satır: sekmeler adları kadar yer kaplar, kalan boşluğu eşit paylaşır, ad kesilmez; yalnız çok dar
             pencerede alt satıra geçer (kullanıcı isteği, 2026-12-15: "ince satır olmalı, isimler sığmalı") */}
         <TabsList className="mb-4 flex w-full flex-wrap gap-0.5">
-          {STOCK_TABS.map(({ value, label, title }, i) => (
+          {stockTabs.map(({ value, label, title }, i) => (
             <React.Fragment key={value}>
               {/* Sekmeler arası ince dikey çizgi (kullanıcı isteği, 2026-12-15) */}
               {i > 0 && <span aria-hidden className="bg-border h-4 w-px shrink-0 self-center" />}
-              <TabsTrigger value={value} title={title} className="h-7 flex-auto px-2.5 text-[13px] transition-colors hover:bg-red-500/15 hover:text-red-700 data-[state=active]:hover:bg-foreground data-[state=active]:hover:text-background dark:hover:text-red-300">
+              <TabsTrigger
+                value={value}
+                title={`${title} — sürükleyerek yerini değiştirebilirsiniz`}
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.effectAllowed = 'move'
+                  e.dataTransfer.setData('text/plain', value)
+                  setDraggingTab(value)
+                }}
+                onDragOver={(e) => {
+                  if (!draggingTab) return
+                  e.preventDefault()
+                  e.dataTransfer.dropEffect = 'move'
+                  if (overTab !== value) setOverTab(value)
+                }}
+                onDragLeave={() => overTab === value && setOverTab(null)}
+                onDrop={(e) => {
+                  e.preventDefault()
+                  if (draggingTab) moveStockTab(draggingTab, value)
+                  setDraggingTab(null)
+                  setOverTab(null)
+                }}
+                onDragEnd={() => {
+                  setDraggingTab(null)
+                  setOverTab(null)
+                }}
+                className={cn(
+                  'h-7 flex-auto cursor-grab px-2.5 text-[13px] transition-colors hover:bg-red-500/15 hover:text-red-700 active:cursor-grabbing data-[state=active]:hover:bg-foreground data-[state=active]:hover:text-background dark:hover:text-red-300',
+                  draggingTab === value && 'opacity-40',
+                  overTab === value && draggingTab !== value && 'ring-2 ring-red-500/60',
+                )}
+              >
                 {label}
               </TabsTrigger>
             </React.Fragment>
