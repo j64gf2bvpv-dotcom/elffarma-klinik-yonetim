@@ -25,7 +25,7 @@ const statusLabel: Record<CargoStatus, string> = {
 /** Hücreler arasında boydan boya yatay/dikey çizgiler, metin hücre içinde sarılır (kullanıcı isteği, 2026-12-24:
  * "aralarında yatay dikey tablolar olsun, karışıyor"). Sütunlar içeriğe göre genişler (kısa değerler tek satır), uzun ad/not hücre içinde sarılır — taşma olmaz. */
 const CARGO_GRID =
-  '[&_td]:whitespace-normal [&_th]:whitespace-normal [&_td]:align-middle [&_td]:border-b [&_td]:border-r [&_th]:border-b [&_th]:border-r [&_th:last-child]:border-r-0 [&_td[rowspan]]:border-b-foreground/30 [&_td]:border-foreground/15 [&_th]:border-foreground/15 [&_tbody_tr:last-child_td]:border-b-0'
+  '[&_td]:whitespace-normal [&_th]:whitespace-nowrap [&_td]:align-middle [&_td]:border-b [&_td]:border-r [&_th]:border-b [&_th]:border-r [&_th:last-child]:border-r-0 [&_td[rowspan]]:border-b-foreground/30 [&_td]:border-foreground/15 [&_th]:border-foreground/15 [&_tbody_tr:last-child_td]:border-b-0'
 
 const money = (n: number) => `${n.toLocaleString('tr-TR', { maximumFractionDigits: 2 })} ₺`
 const fmtDate = (d: string | null | undefined) => (d ? format(new Date(d), 'd MMM yyyy', { locale: trLocale }) : '—')
@@ -188,7 +188,7 @@ export function CargoPanel() {
                       <>
                         <TableCell rowSpan={n} className="whitespace-nowrap!">{(repId && repName.get(repId)) || <span className="text-muted-foreground">—</span>}</TableCell>
                         <TableCell rowSpan={n} className="tabular-nums whitespace-nowrap!">{fmtDate(first.ship_date)}</TableCell>
-                        <TableCell rowSpan={n} className="max-w-44">
+                        <TableCell rowSpan={n} className="min-w-32 max-w-52">
                           <span className="tabular-nums whitespace-nowrap">{fmtDate(due)}</span>
                           {note && (
                             <p className="text-muted-foreground line-clamp-2 text-xs" title={note}>
