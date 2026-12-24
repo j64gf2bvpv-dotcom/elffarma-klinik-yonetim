@@ -16,6 +16,9 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { Checkbox } from '@/components/ui/checkbox'
+import { CurrencyInput } from '@/components/ui/currency-input'
+import { cn } from '@/lib/utils'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { CustomerCombobox } from '@/features/customers/CustomerCombobox'
 import { ProductCombobox } from '@/features/stock/ProductCombobox'
@@ -36,15 +39,21 @@ interface ProductRow {
   id: string
   product: Product | undefined
   quantity: string
+  /** Birim fiyat — ürün seçilince doktorun faturalı/faturasız fiyatıyla dolar, elle değiştirilir */
+  price: number | undefined
+  paid: boolean
   shipment?: CargoShipment
 }
 
 function emptyRow(): ProductRow {
-  return { id: nextRowId(), product: undefined, quantity: '1' }
+  return { id: nextRowId(), product: undefined, quantity: '1', price: undefined, paid: false }
 }
 
 /** Supabase hataları Error değil düz nesne gelir — "[object Object]" yerine asıl mesaj gösterilsin */
 const errText = (err: unknown) => (err && typeof err === 'object' && 'message' in err ? String((err as { message: unknown }).message) : String(err))
+
+const money = (n: number) => `${n.toLocaleString('tr-TR', { maximumFractionDigits: 2 })} ₺`
+const rowAmount = (r: ProductRow) => (Number(r.quantity) || 0) * (r.price ?? 0)
 
 const NO_REP = '__none__'
 
@@ -66,6 +75,30 @@ interface CargoFields {
   note: string
 }
 
+/** Kargonun toplamı, ödenen ve kalan bakiyesi — ürünlerin fiyat/ödendi bilgisinden anında hesaplanır */
+function CargoTotals({ rows }: { rows: ProductRow[] }) {
+  const total = rows.reduce((t, r) => t + rowAmount(r), 0)
+  const paid = rows.reduce((t, r) => t + (r.paid ? rowAmount(r) : 0), 0)
+  if (total <= 0) return null
+  const rest = total - paid
+  return (
+    <div className="bg-muted/40 grid grid-cols-3 gap-2 rounded-lg border p-2 text-center text-sm">
+      <div>
+        <p className="text-muted-foreground text-xs">Toplam</p>
+        <p className="font-semibold tabular-nums">{money(total)}</p>
+      </div>
+      <div>
+        <p className="text-muted-foreground text-xs">Ödenen</p>
+        <p className="text-success font-semibold tabular-nums">{money(paid)}</p>
+      </div>
+      <div>
+        <p className="text-muted-foreground text-xs">Kalan Bakiye</p>
+        <p className={cn('font-semibold tabular-nums', rest > 0 ? 'text-destructive' : 'text-success')}>{money(rest)}</p>
+      </div>
+    </div>
+  )
+}
+
 /**
  * Yeni kargo ve kargo düzenleme pencerelerinin ortak gövdesi: doktor bilgileri, satış personeli, vade ve ürünler.
  * Telefon "0533 330 45 72" gibi aralıklı yazılır (kullanıcı isteği, 2026-12-22).
@@ -76,7 +109,9 @@ function CargoFormBody({
   rows,
   setRows,
   showStockHint,
+  customer,
 }: {
+  customer: Customer | undefined
   fields: CargoFields
   setFields: React.Dispatch<React.SetStateAction<CargoFields>>
   rows: ProductRow[]
@@ -142,11 +177,11 @@ function CargoFormBody({
       <div className="grid gap-2">
         <Label>Ürünler</Label>
         {rows.map((row) => (
-          <div key={row.id} className="grid grid-cols-[1fr_auto_auto] items-start gap-2">
+          <div key={row.id} className="grid grid-cols-[1fr_auto_auto_auto_auto] items-start gap-2">
             <div className="grid gap-1">
               <ProductCombobox
                 value={row.product?.id ?? row.shipment?.product_id ?? undefined}
-                onChange={(p) => updateRow(row.id, { product: p })}
+                onChange={(p) => updateRow(row.id, { product: p, price: priceFor(p, customer) || row.price })}
               />
               {showStockHint && row.product && !row.shipment && Number(row.quantity) > row.product.current_quantity && (
                 <p className="text-destructive text-xs">Stokta {row.product.current_quantity} Paket var — yetersiz stok</p>
@@ -155,10 +190,22 @@ function CargoFormBody({
             <Input
               type="number"
               min="1"
-              className="w-20"
+              className="w-16"
+              title="Adet"
               value={row.quantity}
               onChange={(e) => updateRow(row.id, { quantity: e.target.value })}
             />
+            <CurrencyInput className="w-28" placeholder="Fiyat" value={row.price} onChange={(v) => updateRow(row.id, { price: v })} />
+            <label
+              className={cn(
+                'flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-2 text-xs font-medium select-none',
+                row.paid ? 'border-success/40 bg-success/10 text-success' : 'border-destructive/30 bg-destructive/5 text-destructive',
+              )}
+              title="İşaretlenince tutar tahsilat olarak doktorun carisine yazılır"
+            >
+              <Checkbox checked={row.paid} onCheckedChange={(v) => updateRow(row.id, { paid: v === true })} />
+              {row.paid ? 'Ödendi' : 'Ödenmedi'}
+            </label>
             <Button
               type="button"
               variant="ghost"
@@ -174,6 +221,7 @@ function CargoFormBody({
         <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => setRows((prev) => [...prev, emptyRow()])}>
           <Plus className="size-3.5" /> Ürün Ekle
         </Button>
+        <CargoTotals rows={rows} />
       </div>
       <div className="grid gap-1.5">
         <Label>Not (opsiyonel)</Label>
@@ -199,7 +247,7 @@ function commonInput(fields: CargoFields): Omit<CargoShipmentInput, 'product_id'
 function useInvalidateCargo() {
   const queryClient = useQueryClient()
   return () => {
-    for (const key of ['cargo_shipments', 'reminders', 'products', 'stock_movements', 'sales', 'customers']) {
+    for (const key of ['cargo_shipments', 'reminders', 'products', 'stock_movements', 'sales', 'customers', 'payments']) {
       queryClient.invalidateQueries({ queryKey: [key] })
     }
   }
@@ -263,8 +311,8 @@ export function CargoForm() {
           product_id: row.product.id,
           product_name: row.product.name,
           quantity: Number(row.quantity),
-          unit_price: priceFor(row.product, customer),
-        })
+          unit_price: row.price ?? 0,
+        }, { paid: row.paid })
         customerId = created.customer_id
       }
       toast.success('Kargo kaydı eklendi', { description: 'Stoktan düşüldü ve doktorun carisine işlendi.' })
@@ -285,13 +333,13 @@ export function CargoForm() {
           <Plus /> Yeni Kargo
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[92vh] overflow-y-auto">
+      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Yeni Kargo Kaydı</DialogTitle>
-          <DialogDescription>Ürünler stoktan düşülür ve doktorun Cari Kart'ına satış olarak işlenir.</DialogDescription>
+          <DialogDescription>Ürünler stoktan düşülür ve doktorun Cari Kart'ına satış olarak işlenir; "Ödendi" işaretlenen ürünün tutarı tahsilat olarak yazılır.</DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="grid gap-4">
-          <CargoFormBody fields={fields} setFields={setFields} rows={rows} setRows={setRows} showStockHint />
+          <CargoFormBody customer={customer} fields={fields} setFields={setFields} rows={rows} setRows={setRows} showStockHint />
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>
               Vazgeç
@@ -336,7 +384,14 @@ export function EditCargoGroupDialog({
     note: (pick('note') as string | null) ?? '',
   }))
   const [rows, setRows] = React.useState<ProductRow[]>(() =>
-    group.map((sh) => ({ id: nextRowId(), shipment: sh, product: undefined, quantity: String(sh.quantity) })),
+    group.map((sh) => ({
+      id: nextRowId(),
+      shipment: sh,
+      product: undefined,
+      quantity: String(sh.quantity),
+      price: sh.unit_price ?? undefined,
+      paid: !!sh.payment_id,
+    })),
   )
   const [saving, setSaving] = React.useState(false)
   const { data: customer } = useCustomer(fields.customerId)
@@ -363,10 +418,12 @@ export function EditCargoGroupDialog({
           product_id: product?.id ?? r.shipment?.product_id ?? null,
           product_name: product?.name ?? r.shipment?.product_name ?? '',
           quantity: Number(r.quantity),
-          unit_price: priceFor(product, customer),
+          unit_price: r.price ?? null,
         }
         if (!input.product_id && !r.shipment) continue
-        const saved = r.shipment ? await updateCargoItem(r.shipment, input) : await createCargoShipment(input)
+        const saved = r.shipment
+          ? await updateCargoItem(r.shipment, input, { paid: r.paid })
+          : await createCargoShipment(input, { paid: r.paid })
         customerId = saved.customer_id
         // Kargonun geri kalanı zaten gönderilmişse yeni eklenen ürün de gönderilmiş sayılır
         if (!r.shipment && allShipped) await markCargoShipped(saved)
@@ -383,13 +440,13 @@ export function EditCargoGroupDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto">
+      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Kargoyu Düzenle</DialogTitle>
           <DialogDescription>Ürün ekler, çıkarır ya da miktar değiştirirseniz stok ve doktorun carisi otomatik düzeltilir.</DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="grid gap-4">
-          <CargoFormBody fields={fields} setFields={setFields} rows={rows} setRows={setRows} showStockHint={false} />
+          <CargoFormBody customer={customer} fields={fields} setFields={setFields} rows={rows} setRows={setRows} showStockHint={false} />
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Vazgeç

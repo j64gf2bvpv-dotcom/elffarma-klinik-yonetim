@@ -4,6 +4,7 @@ import { createReminder, updateReminder, deleteReminder } from '@/features/remin
 import { recordStockMovement } from '@/features/stock/api'
 import { createSale, deleteSale, updateSale } from '@/features/sales/api'
 import { updateCustomerFields } from '@/features/customers/api'
+import { createPayment, deletePayment } from '@/features/payments/api'
 import { ensureVisitCustomer } from '@/features/doctorVisits/linkCustomer'
 import type { CargoShipment, CargoStatus, Sale } from '@/types/database'
 
@@ -19,7 +20,7 @@ export interface CargoShipmentInput {
   note?: string | null
   sales_rep_id?: string | null
   payment_due?: string | null
-  /** Sadece istemci tarafı — cariye işlenecek satışın birim fiyatı (tabloya yazılmaz) */
+  /** Kalemin birim fiyatı — cariye işlenen satışın fiyatı (elle girilir) */
   unit_price?: number | null
 }
 
@@ -94,6 +95,8 @@ async function bookItem(input: CargoShipmentInput & { customer_id: string | null
 
 /** Kalemin stok/cari etkisini geri alır: bağlı satış silinir (stok geri gelir), eski kayıtlarda iade hareketi. */
 async function unbookItem(sh: CargoShipment): Promise<void> {
+  // İptal edilen kalemin tahsilatı da kalkar
+  if (sh.payment_id) await deletePayment(sh.payment_id).catch(() => {})
   if (sh.sale_id) {
     await deleteSale(sh.sale_id)
     return
@@ -110,14 +113,17 @@ async function unbookItem(sh: CargoShipment): Promise<void> {
   }
 }
 
+/** Kalemin tutarı (adet × birim fiyat) */
+export const cargoItemAmount = (sh: Pick<CargoShipment, 'quantity' | 'unit_price'>) => sh.quantity * Number(sh.unit_price ?? 0)
+
 /**
  * Yeni kargo kalemi. Gönderim tarihi girilirse Hatırlatmalar'da (dolayısıyla Ajanda'da) görünsün diye bağlı bir
  * hatırlatma da oluşturuluyor. Ürün kayıt anında stoktan düşer ve doktorun carisine satış olarak işlenir
  * (kullanıcı isteği, 2026-12-22: "kargoya girdiğim ürünleri stoktan düşmen lazım, birbiriyle bağlantılı çalışmalı").
+ * paid: true verilirse kalemin tutarı kadar tahsilat da cariye yazılır.
  */
-export async function createCargoShipment(input: CargoShipmentInput): Promise<CargoShipment> {
+export async function createCargoShipment(input: CargoShipmentInput, opts: { paid?: boolean } = {}): Promise<CargoShipment> {
   const createdBy = await getCurrentUserId()
-  const { unit_price: _price, ...row } = input
   const customerId = await ensureCargoCustomer(input)
   let reminderId: string | null = null
   if (input.ship_date) {
@@ -130,31 +136,44 @@ export async function createCargoShipment(input: CargoShipmentInput): Promise<Ca
   }
   const saleId = await bookItem({ ...input, customer_id: customerId })
   await syncCustomerDue(customerId, input.payment_due)
-  return offlineInsert<CargoShipment>(
+  const created = await offlineInsert<CargoShipment>(
     'cargo_shipments',
-    { ...row, customer_id: customerId, sale_id: saleId, created_by: createdBy, reminder_id: reminderId },
+    { ...input, customer_id: customerId, sale_id: saleId, created_by: createdBy, reminder_id: reminderId },
     `Kargo: ${input.recipient_name}`,
   )
+  return opts.paid ? setCargoItemPaid(created, true) : created
+}
+
+async function fetchSale(id: string): Promise<Sale | null> {
+  const { data } = await supabase.from('sales').select('*').eq('id', id).maybeSingle()
+  return (data as Sale | null) ?? null
 }
 
 /**
- * Var olan kalemi düzenler; ürün/adet/doktor değişirse stok ve cari satış da düzeltilir: adet değişince bağlı
- * satışın adedi (fark kadar stok hareketiyle), ürün ya da doktor değişince eski satış silinip yenisi açılır.
+ * Var olan kalemi düzenler; ürün/adet/fiyat/doktor değişirse stok, cari satış ve (ödendiyse) tahsilat da
+ * düzeltilir: adet/fiyat değişince bağlı satış güncellenir (adet farkı kadar stok hareketiyle), ürün ya da doktor
+ * değişince eski satış silinip yenisi açılır. Satışı olmayan eski kalemlere fiyat girilince stoğa tekrar
+ * dokunmadan cariye satış olarak eklenir (stok o kalemde zaten düşülmüştü).
  */
-export async function updateCargoItem(sh: CargoShipment, input: CargoShipmentInput): Promise<CargoShipment> {
-  const { unit_price: _price, ...row } = input
+export async function updateCargoItem(sh: CargoShipment, input: CargoShipmentInput, opts: { paid?: boolean } = {}): Promise<CargoShipment> {
   const customerId = await ensureCargoCustomer(input)
   const productChanged = (input.product_id ?? null) !== (sh.product_id ?? null)
   const customerChanged = (customerId ?? null) !== (sh.customer_id ?? null)
+  const price = Number(input.unit_price ?? 0)
   let saleId = sh.sale_id
   if (productChanged || (customerChanged && sh.sale_id)) {
-    await unbookItem(sh)
+    await unbookItem({ ...sh, payment_id: null })
     saleId = await bookItem({ ...input, customer_id: customerId })
-  } else if (input.quantity !== sh.quantity && sh.product_id) {
-    if (sh.sale_id) {
-      const { data } = await supabase.from('sales').select('*').eq('id', sh.sale_id).maybeSingle()
-      if (data) await updateSale(data as Sale, { quantity: input.quantity })
-    } else {
+  } else if (sh.sale_id) {
+    const patch: Partial<Pick<Sale, 'quantity' | 'unit_price'>> = {}
+    if (input.quantity !== sh.quantity) patch.quantity = input.quantity
+    if (price !== Number(sh.unit_price ?? 0)) patch.unit_price = price
+    if (Object.keys(patch).length) {
+      const sale = await fetchSale(sh.sale_id)
+      if (sale) await updateSale(sale, patch)
+    }
+  } else {
+    if (input.quantity !== sh.quantity && sh.product_id) {
       const d = input.quantity - sh.quantity
       await recordStockMovement({
         product_id: sh.product_id,
@@ -164,22 +183,81 @@ export async function updateCargoItem(sh: CargoShipment, input: CargoShipmentInp
         note: input.recipient_name,
       })
     }
+    if (customerId && price > 0) {
+      const sale = await offlineInsert<Sale>(
+        'sales',
+        {
+          type: 'sale',
+          customer_id: customerId,
+          sales_rep_id: input.sales_rep_id ?? null,
+          product_id: input.product_id ?? null,
+          product_name: input.product_name,
+          quantity: input.quantity,
+          unit_price: price,
+          sale_date: input.ship_date || todayIso(),
+          note: 'Kargo',
+          created_by: await getCurrentUserId(),
+        },
+        `Kargo satışı: ${input.product_name}`,
+      )
+      saleId = sale.id
+    }
   }
   if (saleId && !productChanged && (input.sales_rep_id ?? null) !== (sh.sales_rep_id ?? null)) {
     await offlineUpdate('sales', saleId, { sales_rep_id: input.sales_rep_id ?? null }, 'Kargo satış temsilcisi')
   }
   await syncCustomerDue(customerId, input.payment_due)
-  return offlineUpdate<CargoShipment>(
+  let saved = await offlineUpdate<CargoShipment>(
     'cargo_shipments',
     sh.id,
-    { ...row, customer_id: customerId, sale_id: saleId },
+    { ...input, customer_id: customerId, sale_id: saleId },
     'Kargo güncelleme',
   )
+  saved = { ...sh, ...saved }
+  const wasPaid = !!sh.payment_id
+  const wantPaid = opts.paid ?? wasPaid
+  if (wasPaid && wantPaid) {
+    // Ödenmiş kalemin tutarı/doktoru değiştiyse tahsilat da düzeltilir
+    const amount = cargoItemAmount(saved)
+    if (amount !== cargoItemAmount(sh) || customerChanged) {
+      saved = await setCargoItemPaid(saved, false)
+      saved = await setCargoItemPaid(saved, true)
+    }
+  } else if (wasPaid !== wantPaid) {
+    saved = await setCargoItemPaid(saved, wantPaid)
+  }
+  return saved
+}
+
+/**
+ * Kalemi Ödendi/Ödenmedi yapar (kullanıcı isteği, 2026-12-24). Ödendi: kalemin tutarı kadar tahsilat doktorun
+ * carisine yazılır (Tahsilatlar ve Cari Kart'ta görünür); Ödenmedi: o tahsilat silinir. Böylece kargodaki kalan
+ * bakiye ile carideki bakiye hep aynı kayıtlardan hesaplanır.
+ */
+export async function setCargoItemPaid(sh: CargoShipment, paid: boolean): Promise<CargoShipment> {
+  if (paid === !!sh.payment_id) return sh
+  if (paid) {
+    const amount = cargoItemAmount(sh)
+    if (!sh.customer_id) throw new Error('Ödendi işareti için doktor (Cari Kart) seçilmeli')
+    if (amount <= 0) throw new Error(`${sh.product_name} için önce fiyat girin`)
+    const payment = await createPayment({
+      customer_id: sh.customer_id,
+      amount,
+      payment_method: 'havale',
+      description: `Kargo: ${sh.product_name} × ${sh.quantity}`,
+      paid_at: new Date().toISOString(),
+      sales_rep_id: sh.sales_rep_id ?? null,
+    })
+    const saved = await offlineUpdate<CargoShipment>('cargo_shipments', sh.id, { payment_id: payment.id }, 'Kargo ödendi')
+    return { ...sh, ...saved, payment_id: payment.id }
+  }
+  await deletePayment(sh.payment_id!).catch(() => {})
+  const saved = await offlineUpdate<CargoShipment>('cargo_shipments', sh.id, { payment_id: null }, 'Kargo ödenmedi')
+  return { ...sh, ...saved, payment_id: null }
 }
 
 export async function updateCargoShipment(id: string, input: Partial<CargoShipmentInput>): Promise<CargoShipment> {
-  const { unit_price: _price, ...row } = input
-  return offlineUpdate<CargoShipment>('cargo_shipments', id, { ...row }, 'Kargo güncelleme')
+  return offlineUpdate<CargoShipment>('cargo_shipments', id, { ...input }, 'Kargo güncelleme')
 }
 
 /**

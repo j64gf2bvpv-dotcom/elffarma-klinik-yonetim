@@ -49,6 +49,7 @@ import {
 import { usePayments } from '@/features/payments/hooks'
 import { PaymentForm } from '@/features/payments/PaymentForm'
 import { useSales } from '@/features/sales/hooks'
+import { CustomerCargoCard } from '@/features/cargo/CustomerCargoCard'
 import { useInvoices } from '@/features/invoices/hooks'
 import { useClinic } from '@/features/clinics/hooks'
 import { useSalesReps } from '@/features/salesReps/hooks'
@@ -394,7 +395,8 @@ export function CustomerDetailPage() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="finans">
+        <TabsContent value="finans" className="grid gap-6">
+          <CustomerCargoCard customerId={customer.id} />
           <div className="grid gap-6 md:grid-cols-2">
             <CustomerRevenueTargetCard customerId={customer.id} payments={payments} />
             <Card>

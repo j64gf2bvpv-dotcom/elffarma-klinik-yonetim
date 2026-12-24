@@ -604,6 +604,10 @@ export interface CargoShipment {
   sales_rep_id: string | null
   payment_due: string | null
   sale_id: string | null
+  /** Kalemin birim fiyatı — elle girilir (2026-12-24) */
+  unit_price: number | null
+  /** Doluysa kalem ödendi: doktorun carisine işlenmiş tahsilat (2026-12-24) */
+  payment_id: string | null
   created_at: string
   updated_at: string
 }

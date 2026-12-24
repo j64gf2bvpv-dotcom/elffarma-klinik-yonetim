@@ -10,7 +10,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useSalesReps } from '@/features/salesReps/hooks'
 import { useConfirmDialog } from '@/hooks/useConfirmDialog'
 import { CargoForm, EditCargoGroupDialog } from './CargoForm'
-import { useCargoShipments, useUpdateCargoStatusMany, useDeleteCargoShipment, useDeleteCargoShipments } from './hooks'
+import { useCargoShipments, useUpdateCargoStatusMany, useDeleteCargoShipment, useDeleteCargoShipments, useSetCargoItemPaid } from './hooks'
+import { cargoItemAmount } from './api'
 import type { CargoShipment, CargoStatus } from '@/types/database'
 import { cn } from '@/lib/utils'
 
@@ -20,6 +21,7 @@ const statusLabel: Record<CargoStatus, string> = {
   gonderildi: 'Gönderildi',
 }
 
+const money = (n: number) => `${n.toLocaleString('tr-TR', { maximumFractionDigits: 2 })} ₺`
 const fmtDate = (d: string | null | undefined) => (d ? format(new Date(d), 'd MMM yyyy', { locale: trLocale }) : '—')
 
 const statusOptions: CargoStatus[] = ['bekletiliyor', 'gonderilecek', 'gonderildi']
@@ -43,6 +45,7 @@ export function CargoPanel() {
   const { data: shipments = [], isLoading } = useCargoShipments()
   const { data: salesReps = [] } = useSalesReps()
   const updateStatusMany = useUpdateCargoStatusMany()
+  const setPaid = useSetCargoItemPaid()
   const deleteMutation = useDeleteCargoShipment()
   const deleteManyMutation = useDeleteCargoShipments()
   // Düzenlenen kargo, grubun ilk kaydının id'siyle tutulur
@@ -106,7 +109,8 @@ export function CargoPanel() {
                 <TableHead>Ürün</TableHead>
                 <TableHead>Satış Personeli</TableHead>
                 <TableHead>Tarih</TableHead>
-                <TableHead>Vade</TableHead>
+                <TableHead>Vade / Not</TableHead>
+                <TableHead className="text-right">Kalan Bakiye</TableHead>
                 <TableHead>Durum</TableHead>
                 <TableHead className="text-right">İşlemler</TableHead>
               </TableRow>
@@ -114,14 +118,14 @@ export function CargoPanel() {
             <TableBody>
               {isLoading && (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-muted-foreground py-8 text-center">
+                  <TableCell colSpan={8} className="text-muted-foreground py-8 text-center">
                     Yükleniyor...
                   </TableCell>
                 </TableRow>
               )}
               {!isLoading && shipments.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-muted-foreground py-8 text-center">
+                  <TableCell colSpan={8} className="text-muted-foreground py-8 text-center">
                     Henüz kargo kaydı yok
                   </TableCell>
                 </TableRow>
@@ -135,6 +139,10 @@ export function CargoPanel() {
                 const status = statuses.length === 1 ? statuses[0] : undefined
                 const repId = group.find((g) => g.sales_rep_id)?.sales_rep_id
                 const due = group.find((g) => g.payment_due)?.payment_due
+                const note = group.find((g) => g.note)?.note
+                const total = group.reduce((t, g) => t + cargoItemAmount(g), 0)
+                const rest = group.reduce((t, g) => t + (g.payment_id ? 0 : cargoItemAmount(g)), 0)
+                const priced = group.some((g) => Number(g.unit_price ?? 0) > 0)
                 return (
                   <TableRow key={first.id}>
                     <TableCell className="align-middle font-medium">
@@ -147,6 +155,23 @@ export function CargoPanel() {
                             <span>
                               {sh.product_name} × {sh.quantity}
                             </span>
+                            {Number(sh.unit_price ?? 0) > 0 && (
+                              <>
+                                <span className="text-foreground tabular-nums">· {money(cargoItemAmount(sh))}</span>
+                                <button
+                                  type="button"
+                                  disabled={setPaid.isPending}
+                                  title={sh.payment_id ? 'Ödenmedi yap — tahsilat cariden kaldırılır' : 'Ödendi yap — tutar tahsilat olarak cariye yazılır'}
+                                  onClick={() => setPaid.mutate({ shipments: [sh], paid: !sh.payment_id })}
+                                  className={cn(
+                                    'ml-1 rounded-full border px-2 py-0.5 text-xs font-medium',
+                                    sh.payment_id ? 'border-success/40 bg-success/10 text-success' : 'border-destructive/30 bg-destructive/5 text-destructive',
+                                  )}
+                                >
+                                  {sh.payment_id ? 'Ödendi' : 'Ödenmedi'}
+                                </button>
+                              </>
+                            )}
                             {group.length > 1 && (
                               <Button
                                 variant="ghost"
@@ -164,14 +189,33 @@ export function CargoPanel() {
                     </TableCell>
                     <TableCell className="text-muted-foreground">{(repId && repName.get(repId)) || '—'}</TableCell>
                     <TableCell className="text-muted-foreground whitespace-nowrap">{fmtDate(first.ship_date)}</TableCell>
-                    <TableCell className="text-muted-foreground whitespace-nowrap">{fmtDate(due)}</TableCell>
+                    <TableCell className="text-muted-foreground">
+                      <span className="whitespace-nowrap">{fmtDate(due)}</span>
+                      {note && (
+                        <p className="max-w-40 truncate text-xs" title={note}>
+                          {note}
+                        </p>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right whitespace-nowrap">
+                      {!priced ? (
+                        <span className="text-muted-foreground">—</span>
+                      ) : (
+                        <>
+                          <p className={cn('font-semibold tabular-nums', rest > 0 ? 'text-destructive' : 'text-success')}>
+                            {rest > 0 ? money(rest) : 'Ödendi'}
+                          </p>
+                          <p className="text-muted-foreground text-xs tabular-nums">Toplam {money(total)}</p>
+                        </>
+                      )}
+                    </TableCell>
                     <TableCell>
                       <Select
                         value={status}
                         onValueChange={(value) => updateStatusMany.mutate({ shipments: group, status: value as CargoStatus })}
                         disabled={updateStatusMany.isPending}
                       >
-                        <SelectTrigger className={cn('h-8 w-40 font-medium', status && statusTriggerClass[status])}>
+                        <SelectTrigger className={cn('h-8 w-36 font-medium', status && statusTriggerClass[status])}>
                           <SelectValue placeholder="Karışık" />
                         </SelectTrigger>
                         <SelectContent>

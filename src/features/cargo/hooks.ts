@@ -6,6 +6,7 @@ import {
   updateCargoShipment,
   updateCargoShipmentStatus,
   markCargoShipped,
+  setCargoItemPaid,
   revertCargoShipped,
   deleteCargoShipment,
   type CargoShipmentInput,
@@ -23,6 +24,7 @@ function invalidateCargo(queryClient: ReturnType<typeof useQueryClient>) {
   queryClient.invalidateQueries({ queryKey: ['products'] })
   queryClient.invalidateQueries({ queryKey: ['stock_movements'] })
   queryClient.invalidateQueries({ queryKey: ['sales'] })
+  queryClient.invalidateQueries({ queryKey: ['payments'] })
 }
 
 export function useCreateCargoShipment() {
@@ -126,6 +128,25 @@ export function useUpdateCargoStatusMany() {
       invalidateCargo(queryClient)
       queryClient.invalidateQueries({ queryKey: ['products'] })
       toast.error('Güncellenemedi', { description: error.message })
+    },
+  })
+}
+
+/** Kargo kalemini Ödendi/Ödenmedi yapar — tahsilat doktorun carisine yazılır/silinir (2026-12-24). */
+export function useSetCargoItemPaid() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ shipments, paid }: { shipments: CargoShipment[]; paid: boolean }) => {
+      for (const sh of shipments) await setCargoItemPaid(sh, paid)
+      return paid
+    },
+    onSuccess: (paid) => {
+      invalidateCargo(queryClient)
+      toast.success(paid ? 'Ödendi — tahsilat cariye işlendi' : 'Ödenmedi — tahsilat cariden kaldırıldı')
+    },
+    onError: (error: Error) => {
+      invalidateCargo(queryClient)
+      toast.error('Ödeme güncellenemedi', { description: error.message })
     },
   })
 }

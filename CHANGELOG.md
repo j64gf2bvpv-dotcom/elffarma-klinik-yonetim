@@ -3,6 +3,10 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.544] - 2026-12-24
+- Kargo: her ürüne elle değiştirilebilir fiyat ve Ödendi/Ödenmedi işareti; pencerede Toplam/Ödenen/Kalan Bakiye, listede Kalan Bakiye ve Vade/Not sütunu. Ödendi işareti tutarı tahsilat olarak doktorun carisine yazar, kaldırınca siler.
+- Cari Kart > Finans: Kargo Ürünleri kartı — ürün, tutar, ödendi/ödenmedi, kalan bakiye ve kalan ürün; buradan da ödendi işaretlenebiliyor.
+
 ## [2.17.543] - 2026-12-24
 - Kargo düzenle "Kaydet" hatası giderildi: satış personeli/vade alanları veritabanına eklenmemişti (boş uygulanan migration düzeltildi); hata mesajı artık "[object Object]" yerine açıklamayı gösteriyor.
 

@@ -725,6 +725,10 @@ export interface CargoShipment {
   payment_due: string | null
   /** Doktorun carisindeki bağlı satış kaydı — stok bunun üzerinden düşer (2026-12-22) */
   sale_id: string | null
+  /** Kalemin birim fiyatı — elle girilir (2026-12-24) */
+  unit_price: number | null
+  /** Doluysa kalem ödendi: doktorun carisine işlenmiş tahsilat (2026-12-24) */
+  payment_id: string | null
   created_at: string
   updated_at: string
 }
