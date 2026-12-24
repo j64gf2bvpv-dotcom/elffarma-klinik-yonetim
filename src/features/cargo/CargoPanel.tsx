@@ -162,7 +162,7 @@ export function CargoPanel() {
                         <TableCell rowSpan={n} className="min-w-32 font-semibold">{first.recipient_name}</TableCell>
                       </>
                     )}
-                    <TableCell className="min-w-44">
+                    <TableCell className="whitespace-nowrap!">
                       <div className="flex items-center justify-between gap-1">
                         <span className="min-w-0">
                           {sh.product_name} <span className="text-muted-foreground">× {sh.quantity}</span>
