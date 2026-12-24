@@ -141,8 +141,12 @@ export function CargoPanel() {
                 const due = group.find((g) => g.payment_due)?.payment_due
                 const note = group.find((g) => g.note)?.note
                 const total = group.reduce((t, g) => t + cargoItemAmount(g), 0)
-                const rest = group.reduce((t, g) => t + cargoItemAmount(g) - cargoItemPaid(g), 0)
-                const priced = group.some((g) => Number(g.unit_price ?? 0) > 0)
+                // Doktorun bu kargodan bakiyesi elle girildiyse o, yoksa ürünlerin toplamı
+                const manual = group.find((g) => g.previous_balance != null)?.previous_balance
+                const owed = manual != null ? Number(manual) : total
+                const paidSum = group.reduce((t, g) => t + cargoItemPaid(g), 0)
+                const left = owed - paidSum
+                const priced = owed > 0 || paidSum > 0
                 return (
                   <TableRow key={first.id}>
                     <TableCell className="align-middle font-medium">
@@ -193,10 +197,10 @@ export function CargoPanel() {
                         <span className="text-muted-foreground">—</span>
                       ) : (
                         <>
-                          <p className={cn('font-semibold tabular-nums', rest > 0.005 ? 'text-destructive' : 'text-success')}>
-                            {rest > 0.005 ? money(rest) : 'Ödendi'}
+                          <p className={cn('font-semibold tabular-nums', left > 0.005 ? 'text-destructive' : 'text-success')}>
+                            {left > 0.005 ? money(left) : left < -0.005 ? `Fazla ${money(-left)}` : 'Ödendi'}
                           </p>
-                          <p className="text-muted-foreground text-xs tabular-nums">Kargo {money(total)}</p>
+                          <p className="text-muted-foreground text-xs tabular-nums">Bakiye {money(owed)}</p>
                         </>
                       )}
                     </TableCell>

@@ -86,19 +86,22 @@ interface CargoFields {
   paymentDue: string
   salesRepId: string
   note: string
+  /** Doktorun bu kargodan alınacak bakiyesi — boşsa ürünlerin toplamı; elle değiştirilebilir (2026-12-24) */
+  balance: number | undefined
 }
 
 /**
  * En altta: Bu Kargo / Ödenen / Kalan Bakiye — doktorun bu kargodaki bakiyesi. Ürünler cariye satış, ödenenler
  * tahsilat olarak işlenir.
  */
-function CargoTotals({ rows }: { rows: ProductRow[] }) {
+function CargoTotals({ rows, balance }: { rows: ProductRow[]; balance: number | undefined }) {
   const total = rows.reduce((t, r) => t + rowAmount(r), 0)
   const paid = rows.reduce((t, r) => t + rowPaid(r), 0)
-  if (total <= 0) return null
-  // Doktorun bakiyesi sadece bu kargo (kullanıcı isteği, 2026-12-24: "doktorun bakiyesi bu kargoyu bağlasın
-  // sadece"): Kalan Bakiye = bu kargonun ödenmeyen kısmı, hepsi ödendiyse 0.
-  const rest = Math.max(0, total - paid)
+  const due = balance ?? total
+  if (due <= 0 && paid <= 0) return null
+  // Doktorun bu kargodan bakiyesi (kullanıcı isteği, 2026-12-24: "bu kargodan alınması gereken bakiye") −
+  // ödenen = Kalan Bakiye; hepsi ödendiyse 0.
+  const rest = due - paid
   const cell = (label: string, value: number, cls = '') => (
     <div>
       <p className="text-muted-foreground text-xs">{label}</p>
@@ -106,12 +109,19 @@ function CargoTotals({ rows }: { rows: ProductRow[] }) {
     </div>
   )
   return (
-    <div className="bg-muted/40 rounded-lg border p-2 text-sm">
+    <div className="bg-muted/40 grid gap-1 rounded-lg border p-2 text-sm">
       <div className="grid grid-cols-3 gap-2 text-center">
-        {cell('Bu Kargo', total)}
+        {cell('Doktorun Bakiyesi', due)}
         {cell('Ödenen', paid, 'text-success')}
-        {cell('Kalan Bakiye', rest, rest > 0.005 ? 'text-destructive' : 'text-success')}
+        {rest < -0.005
+          ? cell('Fazla Ödeme', -rest, 'text-warning-foreground')
+          : cell('Kalan Bakiye', Math.max(0, rest), rest > 0.005 ? 'text-destructive' : 'text-success')}
       </div>
+      {balance != null && Math.abs(balance - total) > 0.005 && (
+        <p className="text-muted-foreground text-center text-xs">
+          Ürünlerin toplamı {money(total)} — bakiye elle {money(balance)} girildi
+        </p>
+      )}
     </div>
   )
 }
@@ -139,7 +149,6 @@ function CargoFormBody({
   const set = (k: keyof CargoFields) => (v: string) => setFields((f) => ({ ...f, [k]: v }))
   const updateRow = (id: string, patch: Partial<ProductRow>) => setRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)))
   const cargoTotal = rows.reduce((t, r) => t + rowAmount(r), 0)
-  const cargoRest = Math.max(0, cargoTotal - rows.reduce((t, r) => t + rowPaid(r), 0))
 
   return (
     <>
@@ -196,14 +205,15 @@ function CargoFormBody({
       <div className="grid gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Label>Ürünler</Label>
-          {cargoTotal > 0 && (
-            <span className="text-sm">
-              Doktorun bakiyesi (bu kargo):{' '}
-              <b className={cn('tabular-nums', cargoRest > 0.005 ? 'text-destructive' : 'text-success')}>
-                {cargoRest > 0.005 ? money(cargoRest) : 'Ödendi'}
-              </b>
-            </span>
-          )}
+          <div className="flex items-center gap-2 text-sm">
+            <span className="font-medium">Doktorun Bakiyesi</span>
+            <CurrencyInput
+              className="w-36"
+              placeholder={cargoTotal > 0 ? money(cargoTotal) : 'Bu kargodan'}
+              value={fields.balance}
+              onChange={(v) => setFields((f) => ({ ...f, balance: v }))}
+            />
+          </div>
         </div>
         {rows.map((row) => (
           <div key={row.id} className="grid grid-cols-[1fr_auto_auto_auto_auto] items-start gap-2">
@@ -266,7 +276,7 @@ function CargoFormBody({
         <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => setRows((prev) => [...prev, emptyRow()])}>
           <Plus className="size-3.5" /> Ürün Ekle
         </Button>
-        <CargoTotals rows={rows} />
+        <CargoTotals rows={rows} balance={fields.balance} />
       </div>
       <div className="grid gap-1.5">
         <Label>Not (opsiyonel)</Label>
@@ -286,6 +296,7 @@ function commonInput(fields: CargoFields): Omit<CargoShipmentInput, 'product_id'
     payment_due: fields.paymentDue || null,
     sales_rep_id: fields.salesRepId !== NO_REP ? fields.salesRepId : null,
     note: fields.note.trim() || null,
+    previous_balance: fields.balance ?? null,
   }
 }
 
@@ -307,6 +318,7 @@ const emptyFields = (): CargoFields => ({
   paymentDue: '',
   salesRepId: NO_REP,
   note: '',
+  balance: undefined,
 })
 
 /**
@@ -427,6 +439,7 @@ export function EditCargoGroupDialog({
     paymentDue: (pick('payment_due') as string | null) ?? '',
     salesRepId: (pick('sales_rep_id') as string | null) ?? NO_REP,
     note: (pick('note') as string | null) ?? '',
+    balance: first.previous_balance != null ? Number(first.previous_balance) : undefined,
   }))
   const [rows, setRows] = React.useState<ProductRow[]>(() =>
     group.map((sh) => ({
