@@ -31,6 +31,7 @@ import {
   createCargoShipment,
   deleteCargoShipment,
   markCargoShipped,
+  syncCargoDueReminder,
   updateCargoItem,
   type CargoPayState,
   type CargoShipmentInput,
@@ -372,6 +373,7 @@ export function CargoForm() {
         }, { paidAmount: rowPaid(row) })
         customerId = created.customer_id
       }
+      await syncCargoDueReminder({ recipient_name: fields.recipientName.trim(), ship_date: fields.shipDate || null })
       toast.success('Kargo kaydı eklendi', { description: 'Stoktan düşüldü ve doktorun carisine işlendi.' })
       reset()
       setOpen(false)
@@ -486,6 +488,11 @@ export function EditCargoGroupDialog({
         customerId = saved.customer_id
         // Kargonun geri kalanı zaten gönderilmişse yeni eklenen ürün de gönderilmiş sayılır
         if (!r.shipment && allShipped) await markCargoShipped(saved)
+      }
+      // Vade hatırlatması: kargonun yeni hâli için, alıcı/tarih değiştiyse eski grup için de
+      await syncCargoDueReminder({ recipient_name: fields.recipientName.trim(), ship_date: fields.shipDate || null })
+      if (first.recipient_name !== fields.recipientName.trim() || (first.ship_date ?? '') !== fields.shipDate) {
+        await syncCargoDueReminder(first)
       }
       toast.success('Kargo güncellendi')
       onOpenChange(false)

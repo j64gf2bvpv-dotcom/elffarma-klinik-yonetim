@@ -22,6 +22,11 @@ const statusLabel: Record<CargoStatus, string> = {
   gonderildi: 'Gönderildi',
 }
 
+/** Hücreler arasında boydan boya yatay/dikey çizgiler, metin hücre içinde sarılır (kullanıcı isteği, 2026-12-24:
+ * "aralarında yatay dikey tablolar olsun, karışıyor"). table-fixed + colgroup ile tablo ekrana sığar. */
+const CARGO_GRID =
+  'table-fixed [&_td]:whitespace-normal [&_td]:break-words [&_th]:whitespace-normal [&_td]:align-middle [&_td]:border-b [&_td]:border-r [&_th]:border-b [&_th]:border-r [&_th:last-child]:border-r-0 [&_td[rowspan]]:border-b-foreground/30 [&_td]:border-foreground/15 [&_th]:border-foreground/15 [&_tbody_tr:last-child_td]:border-b-0 [&_td:last-child]:border-r-0 [&_td.cargo-item-last]:border-r!'
+
 const money = (n: number) => `${n.toLocaleString('tr-TR', { maximumFractionDigits: 2 })} ₺`
 const fmtDate = (d: string | null | undefined) => (d ? format(new Date(d), 'd MMM yyyy', { locale: trLocale }) : '—')
 
@@ -102,30 +107,44 @@ export function CargoPanel() {
 
       <Card>
         <CardContent className="p-0">
-          <Table>
+          <Table className={CARGO_GRID}>
+            <colgroup>
+              <col className="w-[12%]" />
+              <col className="w-[19%]" />
+              <col className="w-[8%]" />
+              <col className="w-[9%]" />
+              <col className="w-[8%]" />
+              <col className="w-[8%]" />
+              <col className="w-[10%]" />
+              <col className="w-[10%]" />
+              <col className="w-[10%]" />
+              <col className="w-[6%]" />
+            </colgroup>
             <TableHeader>
               <TableRow>
                 <TableHead>Alıcı</TableHead>
                 <TableHead>Ürün</TableHead>
+                <TableHead className="text-right">Fiyat</TableHead>
+                <TableHead>Ödeme</TableHead>
                 <TableHead>Satış Personeli</TableHead>
                 <TableHead>Tarih</TableHead>
                 <TableHead>Vade / Not</TableHead>
                 <TableHead className="text-right">Kalan Bakiye</TableHead>
                 <TableHead>Durum</TableHead>
-                <TableHead className="text-right">İşlemler</TableHead>
+                <TableHead className="text-center">İşlem</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading && (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-muted-foreground py-8 text-center">
+                  <TableCell colSpan={10} className="text-muted-foreground py-8 text-center">
                     Yükleniyor...
                   </TableCell>
                 </TableRow>
               )}
               {!isLoading && shipments.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-muted-foreground py-8 text-center">
+                  <TableCell colSpan={10} className="text-muted-foreground py-8 text-center">
                     Henüz kargo kaydı yok
                   </TableCell>
                 </TableRow>
@@ -147,99 +166,99 @@ export function CargoPanel() {
                 const paidSum = group.reduce((t, g) => t + cargoItemPaid(g), 0)
                 const left = owed - paidSum
                 const priced = owed > 0 || paidSum > 0
-                return (
-                  <TableRow key={first.id}>
-                    <TableCell className="align-middle font-medium">
-                      {first.recipient_name}
-                    </TableCell>
+                const n = group.length
+                return group.map((sh, idx) => (
+                  <TableRow key={sh.id} className={cn('group/item', idx === n - 1 && '[&>td]:border-b-foreground/30!')}>
+                    {idx === 0 && (
+                      <>
+                        <TableCell rowSpan={n} className="font-semibold">{first.recipient_name}</TableCell>
+                      </>
+                    )}
                     <TableCell>
-                      <ul className="grid gap-0.5">
-                        {group.map((sh) => (
-                          <li key={sh.id} className="group/item flex items-center gap-1 text-muted-foreground">
-                            <span>
-                              {sh.product_name} × {sh.quantity}
-                            </span>
-                            {Number(sh.unit_price ?? 0) > 0 && (
-                              <>
-                                <span className="text-foreground tabular-nums">· {money(cargoItemAmount(sh))}</span>
-                                <span className="ml-1">
-                                  <PaymentStatusControl shipment={sh} />
-                                </span>
-                              </>
-                            )}
-                            {group.length > 1 && (
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="size-6 opacity-0 transition-opacity group-hover/item:opacity-100"
-                                title="Bu ürünü kargodan çıkar"
-                                onClick={() => handleDelete(sh)}
-                              >
-                                <Trash2 className="size-3.5 text-destructive" />
-                              </Button>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">{(repId && repName.get(repId)) || '—'}</TableCell>
-                    <TableCell className="text-muted-foreground whitespace-nowrap">{fmtDate(first.ship_date)}</TableCell>
-                    <TableCell className="text-muted-foreground">
-                      <span className="whitespace-nowrap">{fmtDate(due)}</span>
-                      {note && (
-                        <p className="max-w-40 truncate text-xs" title={note}>
-                          {note}
-                        </p>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right whitespace-nowrap">
-                      {!priced ? (
-                        <span className="text-muted-foreground">—</span>
-                      ) : (
-                        <>
-                          <p className={cn('font-semibold tabular-nums', left > 0.005 ? 'text-destructive' : 'text-success')}>
-                            {left > 0.005 ? money(left) : left < -0.005 ? `Fazla ${money(-left)}` : 'Ödendi'}
-                          </p>
-                          <p className="text-muted-foreground text-xs tabular-nums">Bakiye {money(owed)}</p>
-                        </>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <Select
-                        value={status}
-                        onValueChange={(value) => updateStatusMany.mutate({ shipments: group, status: value as CargoStatus })}
-                        disabled={updateStatusMany.isPending}
-                      >
-                        <SelectTrigger className={cn('h-8 w-36 font-medium', status && statusTriggerClass[status])}>
-                          <SelectValue placeholder="Karışık" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {statusOptions.map((s) => (
-                            <SelectItem key={s} value={s}>
-                              {statusLabel[s]}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex justify-end">
-                        <Button variant="ghost" size="icon" title="Düzenle" onClick={() => setEditingKey(first.id)}>
-                          <Pencil className="size-3.5" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          title="Kargoyu sil"
-                          disabled={deleteManyMutation.isPending}
-                          onClick={() => (group.length === 1 ? handleDelete(first) : handleDeleteMany(group, first.recipient_name))}
-                        >
-                          <Trash2 className="size-4 text-destructive" />
-                        </Button>
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="min-w-0">
+                          {sh.product_name} <span className="text-muted-foreground">× {sh.quantity}</span>
+                        </span>
+                        {n > 1 && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-6 shrink-0 opacity-0 transition-opacity group-hover/item:opacity-100"
+                            title="Bu ürünü kargodan çıkar"
+                            onClick={() => handleDelete(sh)}
+                          >
+                            <Trash2 className="size-3.5 text-destructive" />
+                          </Button>
+                        )}
                       </div>
                     </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {Number(sh.unit_price ?? 0) > 0 ? money(cargoItemAmount(sh)) : <span className="text-muted-foreground">—</span>}
+                    </TableCell>
+                    <TableCell className="cargo-item-last">{Number(sh.unit_price ?? 0) > 0 ? <PaymentStatusControl shipment={sh} /> : <span className="text-muted-foreground">—</span>}</TableCell>
+                    {idx === 0 && (
+                      <>
+                        <TableCell rowSpan={n}>{(repId && repName.get(repId)) || <span className="text-muted-foreground">—</span>}</TableCell>
+                        <TableCell rowSpan={n} className="tabular-nums">{fmtDate(first.ship_date)}</TableCell>
+                        <TableCell rowSpan={n}>
+                          <span className="tabular-nums">{fmtDate(due)}</span>
+                          {note && (
+                            <p className="text-muted-foreground line-clamp-2 text-xs" title={note}>
+                              {note}
+                            </p>
+                          )}
+                        </TableCell>
+                        <TableCell rowSpan={n} className="text-right">
+                          {!priced ? (
+                            <span className="text-muted-foreground">—</span>
+                          ) : (
+                            <>
+                              <p className={cn('font-semibold tabular-nums', left > 0.005 ? 'text-destructive' : 'text-success')}>
+                                {left > 0.005 ? money(left) : left < -0.005 ? `Fazla ${money(-left)}` : 'Ödendi'}
+                              </p>
+                              <p className="text-muted-foreground text-xs tabular-nums">Bakiye {money(owed)}</p>
+                            </>
+                          )}
+                        </TableCell>
+                        <TableCell rowSpan={n}>
+                          <Select
+                            value={status}
+                            onValueChange={(value) => updateStatusMany.mutate({ shipments: group, status: value as CargoStatus })}
+                            disabled={updateStatusMany.isPending}
+                          >
+                            <SelectTrigger className={cn('h-8 w-full font-medium', status && statusTriggerClass[status])}>
+                              <SelectValue placeholder="Karışık" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {statusOptions.map((s) => (
+                                <SelectItem key={s} value={s}>
+                                  {statusLabel[s]}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </TableCell>
+                        <TableCell rowSpan={n} className="px-1!">
+                          <div className="flex justify-center">
+                            <Button variant="ghost" size="icon" className="size-8" title="Düzenle" onClick={() => setEditingKey(first.id)}>
+                              <Pencil className="size-3.5" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="size-8"
+                              title="Kargoyu sil"
+                              disabled={deleteManyMutation.isPending}
+                              onClick={() => (group.length === 1 ? handleDelete(first) : handleDeleteMany(group, first.recipient_name))}
+                            >
+                              <Trash2 className="size-4 text-destructive" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </>
+                    )}
                   </TableRow>
-                )
+                ))
               })}
             </TableBody>
           </Table>

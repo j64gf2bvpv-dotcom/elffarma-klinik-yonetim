@@ -264,6 +264,7 @@ export async function setCargoItemPayment(sh: CargoShipment, amount: number): Pr
   }
   const patch = { payment_id: paymentId, paid_amount: paymentId ? next : null }
   const saved = await offlineUpdate<CargoShipment>('cargo_shipments', sh.id, patch, 'Kargo ödeme')
+  await syncCargoDueReminder(sh).catch(() => {})
   return { ...sh, ...saved, ...patch }
 }
 
@@ -323,10 +324,54 @@ export async function deleteCargoShipment(
   if (shipment.reminder_id) {
     await deleteReminder(shipment.reminder_id).catch(() => {})
   }
-  return offlineDelete('cargo_shipments', shipment.id, 'Kargo silme')
+  await offlineDelete('cargo_shipments', shipment.id, 'Kargo silme')
+  await syncCargoDueReminder(shipment).catch(() => {})
 }
 
 /** Kargonun gönderim tarihi değiştiğinde bağlı hatırlatmanın tarihini de günceller. */
 export async function syncCargoReminderDate(reminderId: string, dueDate: string): Promise<void> {
   await updateReminder(reminderId, { due_date: dueDate })
+}
+
+/**
+ * Kargonun vade hatırlatması (kullanıcı isteği, 2026-12-24: "vade tarihi gelince hatırlatma yapsın"). Vade girilmiş ve
+ * kalan bakiyesi olan kargo için o tarihte bir hatırlatma tutulur — bildirim zilinde, Hatırlatmalar'da ve Ajanda'da
+ * görünür. Bakiye kapanınca ya da vade silinince hatırlatma da silinir. Kargo = aynı alıcı + aynı gönderim tarihi.
+ */
+export async function syncCargoDueReminder(
+  sample: Pick<CargoShipment, 'recipient_name' | 'ship_date'> & { due_reminder_id?: string | null },
+): Promise<void> {
+  let q = supabase.from('cargo_shipments').select('*').eq('recipient_name', sample.recipient_name)
+  q = sample.ship_date ? q.eq('ship_date', sample.ship_date) : q.is('ship_date', null)
+  const { data, error } = await q
+  if (error) throw error
+  const items = (data ?? []) as CargoShipment[]
+  if (items.length === 0) {
+    // Kargonun son kalemi silindiyse hatırlatması da kalkar
+    if (sample.due_reminder_id) await deleteReminder(sample.due_reminder_id).catch(() => {})
+    return
+  }
+  const due = items.find((i) => i.payment_due)?.payment_due ?? null
+  const total = items.reduce((t, i) => t + cargoItemAmount(i), 0)
+  const manual = items.find((i) => i.previous_balance != null)?.previous_balance
+  const owed = manual != null ? Number(manual) : total
+  const left = owed - items.reduce((t, i) => t + cargoItemPaid(i), 0)
+  const existing = items.find((i) => i.due_reminder_id)?.due_reminder_id ?? null
+  const money = (n: number) => `${n.toLocaleString('tr-TR', { maximumFractionDigits: 2 })} ₺`
+
+  if (due && left > 0.005) {
+    const title = `Vade: ${sample.recipient_name} — kalan ${money(left)}`
+    const note = items.map((i) => `${i.product_name} × ${i.quantity}`).join(', ')
+    let id = existing
+    if (id) await updateReminder(id, { title, note, due_date: due, is_done: false })
+    else id = (await createReminder({ title, note, due_date: due })).id
+    for (const i of items) {
+      if (i.due_reminder_id !== id) await offlineUpdate('cargo_shipments', i.id, { due_reminder_id: id }, 'Kargo vade hatırlatması')
+    }
+  } else if (existing) {
+    await deleteReminder(existing).catch(() => {})
+    for (const i of items) {
+      if (i.due_reminder_id) await offlineUpdate('cargo_shipments', i.id, { due_reminder_id: null }, 'Kargo vade hatırlatması')
+    }
+  }
 }

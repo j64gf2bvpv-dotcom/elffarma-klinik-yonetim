@@ -612,6 +612,8 @@ export interface CargoShipment {
   paid_amount: number | null
   /** Doktorun elle girilen önceki bakiyesi (2026-12-24) */
   previous_balance: number | null
+  /** Vade hatırlatması — kargo başına tek (2026-12-24) */
+  due_reminder_id: string | null
   created_at: string
   updated_at: string
 }
