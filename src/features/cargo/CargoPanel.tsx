@@ -25,7 +25,7 @@ const statusLabel: Record<CargoStatus, string> = {
 /** Hücreler arasında boydan boya yatay/dikey çizgiler, metin hücre içinde sarılır (kullanıcı isteği, 2026-12-24:
  * "aralarında yatay dikey tablolar olsun, karışıyor"). table-fixed + colgroup ile tablo ekrana sığar. */
 const CARGO_GRID =
-  'table-fixed [&_td]:whitespace-normal [&_td]:break-words [&_th]:whitespace-normal [&_td]:align-middle [&_td]:border-b [&_td]:border-r [&_th]:border-b [&_th]:border-r [&_th:last-child]:border-r-0 [&_td[rowspan]]:border-b-foreground/30 [&_td]:border-foreground/15 [&_th]:border-foreground/15 [&_tbody_tr:last-child_td]:border-b-0 [&_td:last-child]:border-r-0 [&_td.cargo-item-last]:border-r!'
+  'table-fixed [&_td]:whitespace-normal [&_td]:break-words [&_th]:whitespace-normal [&_td]:align-middle [&_td]:border-b [&_td]:border-r [&_th]:border-b [&_th]:border-r [&_th:last-child]:border-r-0 [&_td[rowspan]]:border-b-foreground/30 [&_td]:border-foreground/15 [&_th]:border-foreground/15 [&_tbody_tr:last-child_td]:border-b-0'
 
 const money = (n: number) => `${n.toLocaleString('tr-TR', { maximumFractionDigits: 2 })} ₺`
 const fmtDate = (d: string | null | undefined) => (d ? format(new Date(d), 'd MMM yyyy', { locale: trLocale }) : '—')
@@ -110,8 +110,8 @@ export function CargoPanel() {
           <Table className={CARGO_GRID}>
             <colgroup>
               <col className="w-[12%]" />
-              <col className="w-[19%]" />
-              <col className="w-[8%]" />
+              <col className="w-[17%]" />
+              <col className="w-[10%]" />
               <col className="w-[9%]" />
               <col className="w-[8%]" />
               <col className="w-[8%]" />
@@ -192,16 +192,16 @@ export function CargoPanel() {
                         )}
                       </div>
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">
+                    <TableCell className="text-right tabular-nums whitespace-nowrap!">
                       {Number(sh.unit_price ?? 0) > 0 ? money(cargoItemAmount(sh)) : <span className="text-muted-foreground">—</span>}
                     </TableCell>
-                    <TableCell className="cargo-item-last">{Number(sh.unit_price ?? 0) > 0 ? <PaymentStatusControl shipment={sh} /> : <span className="text-muted-foreground">—</span>}</TableCell>
+                    <TableCell className="whitespace-nowrap!">{Number(sh.unit_price ?? 0) > 0 ? <PaymentStatusControl shipment={sh} /> : <span className="text-muted-foreground">—</span>}</TableCell>
                     {idx === 0 && (
                       <>
                         <TableCell rowSpan={n}>{(repId && repName.get(repId)) || <span className="text-muted-foreground">—</span>}</TableCell>
-                        <TableCell rowSpan={n} className="tabular-nums">{fmtDate(first.ship_date)}</TableCell>
+                        <TableCell rowSpan={n} className="tabular-nums whitespace-nowrap!">{fmtDate(first.ship_date)}</TableCell>
                         <TableCell rowSpan={n}>
-                          <span className="tabular-nums">{fmtDate(due)}</span>
+                          <span className="tabular-nums whitespace-nowrap">{fmtDate(due)}</span>
                           {note && (
                             <p className="text-muted-foreground line-clamp-2 text-xs" title={note}>
                               {note}
@@ -213,10 +213,10 @@ export function CargoPanel() {
                             <span className="text-muted-foreground">—</span>
                           ) : (
                             <>
-                              <p className={cn('font-semibold tabular-nums', left > 0.005 ? 'text-destructive' : 'text-success')}>
+                              <p className={cn('font-semibold tabular-nums whitespace-nowrap', left > 0.005 ? 'text-destructive' : 'text-success')}>
                                 {left > 0.005 ? money(left) : left < -0.005 ? `Fazla ${money(-left)}` : 'Ödendi'}
                               </p>
-                              <p className="text-muted-foreground text-xs tabular-nums">Bakiye {money(owed)}</p>
+                              <p className="text-muted-foreground text-xs tabular-nums whitespace-nowrap">Bakiye {money(owed)}</p>
                             </>
                           )}
                         </TableCell>
@@ -238,7 +238,7 @@ export function CargoPanel() {
                             </SelectContent>
                           </Select>
                         </TableCell>
-                        <TableCell rowSpan={n} className="px-1!">
+                        <TableCell rowSpan={n} className="border-r-0! px-1!">
                           <div className="flex justify-center">
                             <Button variant="ghost" size="icon" className="size-8" title="Düzenle" onClick={() => setEditingKey(first.id)}>
                               <Pencil className="size-3.5" />

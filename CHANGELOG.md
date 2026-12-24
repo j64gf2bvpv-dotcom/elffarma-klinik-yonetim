@@ -3,6 +3,9 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.552] - 2026-12-24
+- Kargo listesi: fiyat, ödeme, tarih ve kalan bakiye tek satırda (aşağı düşmüyor), Fiyat sütunu genişletildi; her satırda Ödeme sütununun sağ çizgisi düzgün.
+
 ## [2.17.551] - 2026-12-24
 - Kargo listesi tablo düzeni: hücreler arasında yatay/dikey çizgiler; her ürün kendi satırında, Ürün / Fiyat / Ödeme ayrı sütunlar; doktor bilgileri birleşik hücrede; tablo ekrana sığıyor.
 - Kargo vade hatırlatması: vadesi girilmiş ve kalan bakiyesi olan kargo için o gün hatırlatma (bildirim zili, Hatırlatmalar, Ajanda); bakiye kapanınca kendiliğinden siliniyor.
