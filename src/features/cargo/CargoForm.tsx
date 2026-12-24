@@ -22,7 +22,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { CustomerCombobox } from '@/features/customers/CustomerCombobox'
 import { ProductCombobox } from '@/features/stock/ProductCombobox'
 import { useCustomer } from '@/features/customers/hooks'
-import { useCustomerCariBalance } from './hooks'
 import { useProducts } from '@/features/stock/hooks'
 import { useSalesReps } from '@/features/salesReps/hooks'
 import { formatPhoneTR } from '@/lib/personFormat'
@@ -87,24 +86,19 @@ interface CargoFields {
   paymentDue: string
   salesRepId: string
   note: string
-  /** Doktorun önceki bakiyesi — elle girilir (2026-12-24) */
-  previousBalance: number | undefined
 }
 
 /**
- * En altta: Bu Kargo / Ödenen / Kalan Bakiye (bu kargonun ödenmeyen kısmı); doktorun elle girilen bakiyesi varsa
- * altında "bakiye + kalan = toplam borç". Ürünler cariye satış, ödenenler tahsilat olarak işlenir; elle girilen
- * bakiye sadece kargoda tutulur (carideki eski borç iki kez yazılmasın).
+ * En altta: Bu Kargo / Ödenen / Kalan Bakiye — doktorun bu kargodaki bakiyesi. Ürünler cariye satış, ödenenler
+ * tahsilat olarak işlenir.
  */
-function CargoTotals({ rows, previous }: { rows: ProductRow[]; previous: number }) {
+function CargoTotals({ rows }: { rows: ProductRow[] }) {
   const total = rows.reduce((t, r) => t + rowAmount(r), 0)
   const paid = rows.reduce((t, r) => t + rowPaid(r), 0)
-  if (total <= 0 && Math.abs(previous) < 0.005) return null
-  // Kalan Bakiye = bu kargonun ödenmeyen kısmı (hepsi ödendiyse 0). Doktorun elle girilen bakiyesi ayrı
-  // satırda toplam borca eklenir — ikisi karışmasın (kullanıcı geri bildirimi, 2026-12-24: "hepsi ödenmesine
-  // rağmen kalan 46.800 veriyor").
+  if (total <= 0) return null
+  // Doktorun bakiyesi sadece bu kargo (kullanıcı isteği, 2026-12-24: "doktorun bakiyesi bu kargoyu bağlasın
+  // sadece"): Kalan Bakiye = bu kargonun ödenmeyen kısmı, hepsi ödendiyse 0.
   const rest = Math.max(0, total - paid)
-  const grand = previous + rest
   const cell = (label: string, value: number, cls = '') => (
     <div>
       <p className="text-muted-foreground text-xs">{label}</p>
@@ -112,18 +106,12 @@ function CargoTotals({ rows, previous }: { rows: ProductRow[]; previous: number 
     </div>
   )
   return (
-    <div className="bg-muted/40 grid gap-2 rounded-lg border p-2 text-sm">
+    <div className="bg-muted/40 rounded-lg border p-2 text-sm">
       <div className="grid grid-cols-3 gap-2 text-center">
         {cell('Bu Kargo', total)}
         {cell('Ödenen', paid, 'text-success')}
         {cell('Kalan Bakiye', rest, rest > 0.005 ? 'text-destructive' : 'text-success')}
       </div>
-      {Math.abs(previous) > 0.005 && (
-        <p className="border-t pt-2 text-center">
-          Doktorun bakiyesi {money(previous)} + kalan {money(rest)} ={' '}
-          <b className={cn('tabular-nums', grand > 0.005 ? 'text-destructive' : 'text-success')}>Toplam borç {money(grand)}</b>
-        </p>
-      )}
     </div>
   )
 }
@@ -150,9 +138,8 @@ function CargoFormBody({
   const { data: salesReps = [] } = useSalesReps()
   const set = (k: keyof CargoFields) => (v: string) => setFields((f) => ({ ...f, [k]: v }))
   const updateRow = (id: string, patch: Partial<ProductRow>) => setRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)))
-  // Öneri olarak Cari Kart'taki bakiye gösterilir; kalan bakiye hesabına elle girilen tutar girer
-  const { data: cariBalance } = useCustomerCariBalance(fields.customerId)
-  const previous = fields.previousBalance ?? 0
+  const cargoTotal = rows.reduce((t, r) => t + rowAmount(r), 0)
+  const cargoRest = Math.max(0, cargoTotal - rows.reduce((t, r) => t + rowPaid(r), 0))
 
   return (
     <>
@@ -209,25 +196,14 @@ function CargoFormBody({
       <div className="grid gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Label>Ürünler</Label>
-          <div className="flex items-center gap-2 text-sm">
-            <span className="font-medium">Doktorun Bakiyesi</span>
-            <CurrencyInput
-              className="w-32"
-              placeholder="Elle girin"
-              value={fields.previousBalance}
-              onChange={(v) => setFields((f) => ({ ...f, previousBalance: v }))}
-            />
-            {fields.customerId && cariBalance != null && Math.abs(cariBalance) > 0.005 && (
-              <button
-                type="button"
-                className="text-muted-foreground hover:text-foreground text-xs underline-offset-2 hover:underline"
-                title="Cari Kart'taki bakiyeyi kutuya yaz"
-                onClick={() => setFields((f) => ({ ...f, previousBalance: Math.round(cariBalance * 100) / 100 }))}
-              >
-                Cari: {money(cariBalance)}
-              </button>
-            )}
-          </div>
+          {cargoTotal > 0 && (
+            <span className="text-sm">
+              Doktorun bakiyesi (bu kargo):{' '}
+              <b className={cn('tabular-nums', cargoRest > 0.005 ? 'text-destructive' : 'text-success')}>
+                {cargoRest > 0.005 ? money(cargoRest) : 'Ödendi'}
+              </b>
+            </span>
+          )}
         </div>
         {rows.map((row) => (
           <div key={row.id} className="grid grid-cols-[1fr_auto_auto_auto_auto] items-start gap-2">
@@ -290,7 +266,7 @@ function CargoFormBody({
         <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => setRows((prev) => [...prev, emptyRow()])}>
           <Plus className="size-3.5" /> Ürün Ekle
         </Button>
-        <CargoTotals rows={rows} previous={previous} />
+        <CargoTotals rows={rows} />
       </div>
       <div className="grid gap-1.5">
         <Label>Not (opsiyonel)</Label>
@@ -310,7 +286,6 @@ function commonInput(fields: CargoFields): Omit<CargoShipmentInput, 'product_id'
     payment_due: fields.paymentDue || null,
     sales_rep_id: fields.salesRepId !== NO_REP ? fields.salesRepId : null,
     note: fields.note.trim() || null,
-    previous_balance: fields.previousBalance ?? null,
   }
 }
 
@@ -332,7 +307,6 @@ const emptyFields = (): CargoFields => ({
   paymentDue: '',
   salesRepId: NO_REP,
   note: '',
-  previousBalance: undefined,
 })
 
 /**
@@ -453,7 +427,6 @@ export function EditCargoGroupDialog({
     paymentDue: (pick('payment_due') as string | null) ?? '',
     salesRepId: (pick('sales_rep_id') as string | null) ?? NO_REP,
     note: (pick('note') as string | null) ?? '',
-    previousBalance: first.previous_balance != null ? Number(first.previous_balance) : undefined,
   }))
   const [rows, setRows] = React.useState<ProductRow[]>(() =>
     group.map((sh) => ({

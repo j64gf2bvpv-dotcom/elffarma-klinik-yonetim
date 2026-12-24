@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { supabase } from '@/lib/supabaseClient'
 import { toast } from 'sonner'
 import {
   fetchCargoShipments,
@@ -149,27 +148,3 @@ export function useSetCargoItemPayment() {
   })
 }
 
-/**
- * Doktorun güncel cari bakiyesi (satış + fatura borç; tahsilat + iade alacak — Cari Hesap ile aynı formül,
- * bkz. computeCariLedger). Kargo penceresinde ürünlerin üstünde gösterilir (kullanıcı isteği, 2026-12-24).
- * Anahtar 'payments' ile başlıyor ki tahsilat/satış değişince yenilensin.
- */
-export function useCustomerCariBalance(customerId: string | undefined) {
-  return useQuery({
-    queryKey: ['payments', 'cari-balance', customerId],
-    enabled: !!customerId,
-    queryFn: async () => {
-      const [p, s, i] = await Promise.all([
-        supabase.from('payments').select('amount').eq('customer_id', customerId!),
-        supabase.from('sales').select('type, quantity, unit_price').eq('customer_id', customerId!),
-        supabase.from('invoices').select('amount').eq('customer_id', customerId!),
-      ])
-      for (const r of [p, s, i]) if (r.error) throw r.error
-      let balance = 0
-      for (const x of p.data ?? []) balance -= Number(x.amount)
-      for (const x of s.data ?? []) balance += (x.type === 'sale' ? 1 : -1) * x.quantity * Number(x.unit_price)
-      for (const x of i.data ?? []) balance += Number(x.amount)
-      return balance
-    },
-  })
-}
