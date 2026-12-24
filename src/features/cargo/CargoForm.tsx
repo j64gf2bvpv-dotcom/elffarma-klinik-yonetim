@@ -43,6 +43,9 @@ function emptyRow(): ProductRow {
   return { id: nextRowId(), product: undefined, quantity: '1' }
 }
 
+/** Supabase hataları Error değil düz nesne gelir — "[object Object]" yerine asıl mesaj gösterilsin */
+const errText = (err: unknown) => (err && typeof err === 'object' && 'message' in err ? String((err as { message: unknown }).message) : String(err))
+
 const NO_REP = '__none__'
 
 /** Cariye işlenecek birim fiyat — doktor faturalıysa faturalı, değilse faturasız fiyat (yoksa faturalı). */
@@ -268,7 +271,7 @@ export function CargoForm() {
       reset()
       setOpen(false)
     } catch (err) {
-      toast.error('Eklenemedi', { description: err instanceof Error ? err.message : String(err) })
+      toast.error('Eklenemedi', { description: errText(err) })
     } finally {
       setSaving(false)
       invalidate()
@@ -371,7 +374,7 @@ export function EditCargoGroupDialog({
       toast.success('Kargo güncellendi')
       onOpenChange(false)
     } catch (err) {
-      toast.error('Güncellenemedi', { description: err instanceof Error ? err.message : String(err) })
+      toast.error('Güncellenemedi', { description: errText(err) })
     } finally {
       setSaving(false)
       invalidate()

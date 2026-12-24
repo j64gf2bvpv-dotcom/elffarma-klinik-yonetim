@@ -3,6 +3,9 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.543] - 2026-12-24
+- Kargo düzenle "Kaydet" hatası giderildi: satış personeli/vade alanları veritabanına eklenmemişti (boş uygulanan migration düzeltildi); hata mesajı artık "[object Object]" yerine açıklamayı gösteriyor.
+
 ## [2.17.542] - 2026-12-22
 - Kargo: Satış Personeli ve Vade alanları eklendi; listede sadece isim, ürün, satış personeli, tarih ve vade görünüyor (telefon/adres gizli). Telefon aralıklı yazılıyor (0533 330 45 72).
 - Kargo ↔ Cari ↔ Stok: listede olmayan doktor yazılınca Cari Kart açılıyor; kargo ürünleri doktorun carisine satış olarak işleniyor ve stok bu satış üzerinden bir kez düşüyor. Düzenleme/silme cari ve stoğu birlikte düzeltiyor; Gönderildi yapılınca carideki satış da gönderildi sayılıyor.

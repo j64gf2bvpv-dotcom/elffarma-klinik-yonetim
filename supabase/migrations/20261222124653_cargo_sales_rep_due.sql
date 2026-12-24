@@ -1,0 +1,1 @@
+-- Boş uygulandı; asıl değişiklik 20261224090000_cargo_sales_rep_due_fix.sql içinde.
