@@ -92,15 +92,19 @@ interface CargoFields {
 }
 
 /**
- * En altta: elle girilen önceki bakiye + bu kargo − ödenen = Kalan Bakiye (kullanıcı isteği, 2026-12-24:
- * "ürünleri ve ödendi/ödenmedi yaptıktan sonra kalan bakiyesi yazsın"). Ürünler cariye satış, ödenenler tahsilat
- * olarak işlenir; önceki bakiye sadece kargoda tutulur (carideki eski borç iki kez yazılmasın).
+ * En altta: Bu Kargo / Ödenen / Kalan Bakiye (bu kargonun ödenmeyen kısmı); doktorun elle girilen bakiyesi varsa
+ * altında "bakiye + kalan = toplam borç". Ürünler cariye satış, ödenenler tahsilat olarak işlenir; elle girilen
+ * bakiye sadece kargoda tutulur (carideki eski borç iki kez yazılmasın).
  */
 function CargoTotals({ rows, previous }: { rows: ProductRow[]; previous: number }) {
   const total = rows.reduce((t, r) => t + rowAmount(r), 0)
   const paid = rows.reduce((t, r) => t + rowPaid(r), 0)
   if (total <= 0 && Math.abs(previous) < 0.005) return null
-  const rest = previous + total - paid
+  // Kalan Bakiye = bu kargonun ödenmeyen kısmı (hepsi ödendiyse 0). Doktorun elle girilen bakiyesi ayrı
+  // satırda toplam borca eklenir — ikisi karışmasın (kullanıcı geri bildirimi, 2026-12-24: "hepsi ödenmesine
+  // rağmen kalan 46.800 veriyor").
+  const rest = Math.max(0, total - paid)
+  const grand = previous + rest
   const cell = (label: string, value: number, cls = '') => (
     <div>
       <p className="text-muted-foreground text-xs">{label}</p>
@@ -108,11 +112,18 @@ function CargoTotals({ rows, previous }: { rows: ProductRow[]; previous: number 
     </div>
   )
   return (
-    <div className="bg-muted/40 grid grid-cols-4 gap-2 rounded-lg border p-2 text-center text-sm">
-      {cell('Önceki Bakiye', previous)}
-      {cell('Bu Kargo', total)}
-      {cell('Ödenen', paid, 'text-success')}
-      {cell('Kalan Bakiye', rest, rest > 0.005 ? 'text-destructive' : 'text-success')}
+    <div className="bg-muted/40 grid gap-2 rounded-lg border p-2 text-sm">
+      <div className="grid grid-cols-3 gap-2 text-center">
+        {cell('Bu Kargo', total)}
+        {cell('Ödenen', paid, 'text-success')}
+        {cell('Kalan Bakiye', rest, rest > 0.005 ? 'text-destructive' : 'text-success')}
+      </div>
+      {Math.abs(previous) > 0.005 && (
+        <p className="border-t pt-2 text-center">
+          Doktorun bakiyesi {money(previous)} + kalan {money(rest)} ={' '}
+          <b className={cn('tabular-nums', grand > 0.005 ? 'text-destructive' : 'text-success')}>Toplam borç {money(grand)}</b>
+        </p>
+      )}
     </div>
   )
 }

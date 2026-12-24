@@ -1,7 +1,7 @@
 {
   "name": "klinik-yonetim",
   "private": true,
-  "version": "2.17.547",
+  "version": "2.17.548",
   "type": "module",
   "main": "dist-electron/main.cjs",
   "description": "Medikal estetik klinikleri için müşteri, stok, tahsilat ve randevu yönetimi",
