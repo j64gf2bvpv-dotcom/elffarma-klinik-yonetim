@@ -375,3 +375,10 @@ export async function syncCargoDueReminder(
     }
   }
 }
+
+/** Alıcı adının başında hep "Dr." olsun (kullanıcı isteği, 2026-12-24) — zaten varsa tekrar eklenmez */
+export function withDr(name: string): string {
+  const n = name.trim().replace(/\s+/g, ' ')
+  if (!n) return n
+  return /^(dr|doç|doc|prof|uzm|op)\b\.?/i.test(n) ? n.replace(/^dr\.?\s*/i, 'Dr. ') : `Dr. ${n}`
+}

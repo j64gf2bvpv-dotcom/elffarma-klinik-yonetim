@@ -11,7 +11,7 @@ import { useSalesReps } from '@/features/salesReps/hooks'
 import { useConfirmDialog } from '@/hooks/useConfirmDialog'
 import { CargoForm, EditCargoGroupDialog } from './CargoForm'
 import { useCargoShipments, useUpdateCargoStatusMany, useDeleteCargoShipment, useDeleteCargoShipments } from './hooks'
-import { cargoItemAmount, cargoItemPaid } from './api'
+import { cargoItemAmount, cargoItemPaid, withDr } from './api'
 import { PaymentStatusControl } from './PaymentStatusControl'
 import type { CargoShipment, CargoStatus } from '@/types/database'
 import { cn } from '@/lib/utils'
@@ -159,7 +159,7 @@ export function CargoPanel() {
                   <TableRow key={sh.id} className={cn('group/item', idx === n - 1 && '[&>td]:border-b-foreground/30!')}>
                     {idx === 0 && (
                       <>
-                        <TableCell rowSpan={n} className="min-w-32 font-semibold">{first.recipient_name}</TableCell>
+                        <TableCell rowSpan={n} className="min-w-32 font-semibold">{withDr(first.recipient_name)}</TableCell>
                       </>
                     )}
                     <TableCell className="whitespace-nowrap!">

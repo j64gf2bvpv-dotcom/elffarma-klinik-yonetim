@@ -32,6 +32,7 @@ import {
   deleteCargoShipment,
   markCargoShipped,
   syncCargoDueReminder,
+  withDr,
   updateCargoItem,
   type CargoPayState,
   type CargoShipmentInput,
@@ -290,7 +291,7 @@ function CargoFormBody({
 function commonInput(fields: CargoFields): Omit<CargoShipmentInput, 'product_id' | 'product_name' | 'quantity'> {
   return {
     customer_id: fields.customerId ?? null,
-    recipient_name: fields.recipientName.trim(),
+    recipient_name: withDr(fields.recipientName),
     phone: fields.phone.trim() || null,
     address: fields.address.trim() || null,
     ship_date: fields.shipDate || null,
@@ -373,7 +374,7 @@ export function CargoForm() {
         }, { paidAmount: rowPaid(row) })
         customerId = created.customer_id
       }
-      await syncCargoDueReminder({ recipient_name: fields.recipientName.trim(), ship_date: fields.shipDate || null })
+      await syncCargoDueReminder({ recipient_name: withDr(fields.recipientName), ship_date: fields.shipDate || null })
       toast.success('Kargo kaydı eklendi', { description: 'Stoktan düşüldü ve doktorun carisine işlendi.' })
       reset()
       setOpen(false)
@@ -490,8 +491,8 @@ export function EditCargoGroupDialog({
         if (!r.shipment && allShipped) await markCargoShipped(saved)
       }
       // Vade hatırlatması: kargonun yeni hâli için, alıcı/tarih değiştiyse eski grup için de
-      await syncCargoDueReminder({ recipient_name: fields.recipientName.trim(), ship_date: fields.shipDate || null })
-      if (first.recipient_name !== fields.recipientName.trim() || (first.ship_date ?? '') !== fields.shipDate) {
+      await syncCargoDueReminder({ recipient_name: withDr(fields.recipientName), ship_date: fields.shipDate || null })
+      if (first.recipient_name !== withDr(fields.recipientName) || (first.ship_date ?? '') !== fields.shipDate) {
         await syncCargoDueReminder(first)
       }
       toast.success('Kargo güncellendi')
