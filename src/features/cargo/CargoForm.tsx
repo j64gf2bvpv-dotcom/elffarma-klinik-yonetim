@@ -22,10 +22,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { CustomerCombobox } from '@/features/customers/CustomerCombobox'
 import { ProductCombobox } from '@/features/stock/ProductCombobox'
 import { useCustomer } from '@/features/customers/hooks'
+import { useCustomerCariBalance } from './hooks'
 import { useProducts } from '@/features/stock/hooks'
 import { useSalesReps } from '@/features/salesReps/hooks'
 import { formatPhoneTR } from '@/lib/personFormat'
 import {
+  cargoItemAmount,
   cargoItemPaid,
   cargoPayState,
   createCargoShipment,
@@ -88,26 +90,28 @@ interface CargoFields {
   note: string
 }
 
-/** Kargonun toplamı, ödenen ve kalan bakiyesi — ürünlerin fiyat/ödendi bilgisinden anında hesaplanır */
-function CargoTotals({ rows }: { rows: ProductRow[] }) {
+/**
+ * En altta: doktorun önceki cari bakiyesi + bu kargo − ödenen = Kalan Bakiye (kullanıcı isteği, 2026-12-24:
+ * "en altta da kalan bakiye yazsın, cariye o şekilde işlensin"). Kaydedince satışlar ve tahsilatlar cariye
+ * aynen bu rakamlarla yazılır.
+ */
+function CargoTotals({ rows, previous }: { rows: ProductRow[]; previous: number }) {
   const total = rows.reduce((t, r) => t + rowAmount(r), 0)
   const paid = rows.reduce((t, r) => t + rowPaid(r), 0)
-  if (total <= 0) return null
-  const rest = total - paid
+  if (total <= 0 && Math.abs(previous) < 0.005) return null
+  const rest = previous + total - paid
+  const cell = (label: string, value: number, cls = '') => (
+    <div>
+      <p className="text-muted-foreground text-xs">{label}</p>
+      <p className={cn('font-semibold tabular-nums', cls)}>{money(value)}</p>
+    </div>
+  )
   return (
-    <div className="bg-muted/40 grid grid-cols-3 gap-2 rounded-lg border p-2 text-center text-sm">
-      <div>
-        <p className="text-muted-foreground text-xs">Toplam</p>
-        <p className="font-semibold tabular-nums">{money(total)}</p>
-      </div>
-      <div>
-        <p className="text-muted-foreground text-xs">Ödenen</p>
-        <p className="text-success font-semibold tabular-nums">{money(paid)}</p>
-      </div>
-      <div>
-        <p className="text-muted-foreground text-xs">Kalan Bakiye</p>
-        <p className={cn('font-semibold tabular-nums', rest > 0.005 ? 'text-destructive' : 'text-success')}>{money(rest)}</p>
-      </div>
+    <div className="bg-muted/40 grid grid-cols-4 gap-2 rounded-lg border p-2 text-center text-sm">
+      {cell('Önceki Bakiye', previous)}
+      {cell('Bu Kargo', total)}
+      {cell('Ödenen', paid, 'text-success')}
+      {cell('Kalan Bakiye', rest, rest > 0.005 ? 'text-destructive' : 'text-success')}
     </div>
   )
 }
@@ -123,8 +127,11 @@ function CargoFormBody({
   setRows,
   showStockHint,
   customer,
+  existing = [],
 }: {
   customer: Customer | undefined
+  /** Düzenlemede kargonun kayıtlı kalemleri — carideki etkileri önceki bakiyeden çıkarılır, iki kez sayılmasın */
+  existing?: CargoShipment[]
   fields: CargoFields
   setFields: React.Dispatch<React.SetStateAction<CargoFields>>
   rows: ProductRow[]
@@ -134,6 +141,10 @@ function CargoFormBody({
   const { data: salesReps = [] } = useSalesReps()
   const set = (k: keyof CargoFields) => (v: string) => setFields((f) => ({ ...f, [k]: v }))
   const updateRow = (id: string, patch: Partial<ProductRow>) => setRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)))
+  const { data: cariBalance = 0 } = useCustomerCariBalance(fields.customerId)
+  // Bu kargonun zaten cariye işlenmiş satış/tahsilatı önceki bakiyeye dahil değil
+  const own = existing.reduce((t, sh) => t + (sh.sale_id ? cargoItemAmount(sh) : 0) - cargoItemPaid(sh), 0)
+  const previous = fields.customerId ? cariBalance - own : 0
 
   return (
     <>
@@ -188,9 +199,17 @@ function CargoFormBody({
         <Textarea rows={2} value={fields.address} onChange={(e) => set('address')(e.target.value)} />
       </div>
       <div className="grid gap-2">
-        <Label>Ürünler</Label>
+        <div className="flex items-center justify-between gap-2">
+          <Label>Ürünler</Label>
+          {fields.customerId && (
+            <span className="text-sm">
+              Doktorun bakiyesi:{' '}
+              <b className={cn('tabular-nums', previous > 0.005 ? 'text-destructive' : 'text-success')}>{money(previous)}</b>
+            </span>
+          )}
+        </div>
         {rows.map((row) => (
-          <div key={row.id} className="grid grid-cols-[1fr_auto_auto_auto] items-start gap-2">
+          <div key={row.id} className="grid grid-cols-[1fr_auto_auto_auto_auto] items-start gap-2">
             <div className="grid gap-1">
               <ProductCombobox
                 value={row.product?.id ?? row.shipment?.product_id ?? undefined}
@@ -209,6 +228,18 @@ function CargoFormBody({
               onChange={(e) => updateRow(row.id, { quantity: e.target.value })}
             />
             <CurrencyInput className="w-28" placeholder="Fiyat" value={row.price} onChange={(v) => updateRow(row.id, { price: v })} />
+            <Select value={row.pay} onValueChange={(v) => updateRow(row.id, { pay: v as CargoPayState })}>
+              <SelectTrigger className={cn('w-32 font-medium', payStateClass[row.pay])} title="Ödeme durumu — cariye tahsilat olarak işlenir">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {(['paid', 'unpaid', 'partial'] as CargoPayState[]).map((st) => (
+                  <SelectItem key={st} value={st}>
+                    {payLabel[st]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <Button
               type="button"
               variant="ghost"
@@ -219,37 +250,26 @@ function CargoFormBody({
             >
               <X className="size-4" />
             </Button>
-            <div className="col-span-4 -mt-1 mb-1 flex flex-wrap items-center gap-2 text-xs">
-              <span className="text-muted-foreground">Ödeme:</span>
-              {(['paid', 'unpaid', 'partial'] as CargoPayState[]).map((st) => (
-                <button
-                  key={st}
-                  type="button"
-                  onClick={() => updateRow(row.id, { pay: st })}
-                  className={cn(
-                    'rounded-full border px-2 py-0.5 font-medium',
-                    row.pay === st ? payStateClass[st] : 'text-muted-foreground border-border',
-                  )}
-                >
-                  {payLabel[st]}
-                </button>
-              ))}
-              {row.pay === 'partial' && (
-                <>
-                  <CurrencyInput className="w-28" placeholder="Ödenen" value={row.paidAmount} onChange={(v) => updateRow(row.id, { paidAmount: v })} />
-                  {rowAmount(row) > 0 && (
-                    <span className="text-warning-foreground font-medium">Kalan {money(Math.max(0, rowAmount(row) - (row.paidAmount ?? 0)))}</span>
-                  )}
-                </>
-              )}
-              {row.pay !== 'unpaid' && rowAmount(row) <= 0 && <span className="text-destructive">Önce fiyat girin</span>}
-            </div>
+            {(row.pay === 'partial' || (row.pay !== 'unpaid' && rowAmount(row) <= 0)) && (
+              <div className="col-span-5 -mt-1 mb-1 flex flex-wrap items-center justify-end gap-2 text-xs">
+                {row.pay === 'partial' && (
+                  <>
+                    <span className="text-muted-foreground">Ödenen</span>
+                    <CurrencyInput className="w-28" placeholder="Tutar" value={row.paidAmount} onChange={(v) => updateRow(row.id, { paidAmount: v })} />
+                    {rowAmount(row) > 0 && (
+                      <span className="text-warning-foreground font-medium">Kalan {money(Math.max(0, rowAmount(row) - (row.paidAmount ?? 0)))}</span>
+                    )}
+                  </>
+                )}
+                {rowAmount(row) <= 0 && <span className="text-destructive">Önce fiyat girin</span>}
+              </div>
+            )}
           </div>
         ))}
         <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => setRows((prev) => [...prev, emptyRow()])}>
           <Plus className="size-3.5" /> Ürün Ekle
         </Button>
-        <CargoTotals rows={rows} />
+        <CargoTotals rows={rows} previous={previous} />
       </div>
       <div className="grid gap-1.5">
         <Label>Not (opsiyonel)</Label>
@@ -475,7 +495,7 @@ export function EditCargoGroupDialog({
           <DialogDescription>Ürün ekler, çıkarır ya da miktar değiştirirseniz stok ve doktorun carisi otomatik düzeltilir.</DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="grid gap-4">
-          <CargoFormBody customer={customer} fields={fields} setFields={setFields} rows={rows} setRows={setRows} showStockHint={false} />
+          <CargoFormBody customer={customer} fields={fields} setFields={setFields} rows={rows} setRows={setRows} showStockHint={false} existing={group} />
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Vazgeç
