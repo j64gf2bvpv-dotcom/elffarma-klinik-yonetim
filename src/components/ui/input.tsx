@@ -26,7 +26,11 @@ function Input({ className, type, onChange, onFocus, value, defaultValue, placeh
   // type="number" ya da sayı klavyeli metin kutusu (inputMode numeric/decimal — miktar, fiyat kutuları)
   const numeric = type === 'number' || props.inputMode === 'numeric' || props.inputMode === 'decimal'
   const zero = numeric && (isZero(value) || (value === undefined && isZero(defaultValue)))
-  const ph = numeric && isZero(placeholder) ? '–' : (placeholder ?? (zero ? '–' : undefined))
+  // Kutuya bilerek 0 yazıldıysa ve ipucu bir rakamsa (ör. günlük sayımda sistemdeki adet "3"), boş kutuda yine o
+  // rakam görünüyor ve 0 girilmemiş sanılıyordu (kullanıcı raporu, 2026-12-25: "küçük kutu/flakonda 0 ya da –
+  // çekemiyorum") — 0 girilince ipucu rakamı yerine "–" görünür.
+  const numericHint = typeof placeholder === 'string' && /^-?\d+([.,]\d+)?$/.test(placeholder.trim())
+  const ph = numeric && (isZero(placeholder) || (zero && numericHint)) ? '–' : (placeholder ?? (zero ? '–' : undefined))
   return (
     <input
       type={type}
