@@ -34,6 +34,9 @@ import {
 import type { EdenredStatement, Personnel } from '@/types/database'
 import { cn, getErrorMessage } from '@/lib/utils'
 
+/** Araç model ve yılı — "Renault Megane 2025" (kullanıcı isteği, 2026-12-25) */
+const carLabel = (v: { brand_model?: string | null; year?: number | null } | null | undefined) =>
+  v ? [v.brand_model?.trim(), v.year].filter(Boolean).join(' ') : ''
 const money = (n: number) => n.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₺'
 const plateKey = (p: unknown) => String(p ?? '').replace(/\s+/g, '').toLocaleUpperCase('tr-TR')
 
@@ -399,6 +402,7 @@ export function EdenredPanel() {
                   <thead>
                     <tr className="border-b text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
                       <th className="py-1.5 pr-2 text-left font-semibold">Personel</th>
+                      <th className="px-2 py-1.5 text-left font-semibold">Araç</th>
                       <th className="py-1.5 pl-2 text-right font-semibold">Plaka</th>
                     </tr>
                   </thead>
@@ -406,12 +410,16 @@ export function EdenredPanel() {
                     {people.map((g) => (
                       <tr key={g.name} className="border-b border-border/60 last:border-b-0">
                         <td className="py-1.5 pr-2 font-semibold text-foreground">{g.name}</td>
+                        <td className="px-2 py-1.5 whitespace-nowrap text-foreground">
+                          {g.plates.map((p) => carLabel(plateUser.info(p)?.vehicle)).filter(Boolean).join(', ') || '–'}
+                        </td>
                         <td className="py-1.5 pl-2 text-right font-mono whitespace-nowrap text-foreground">{g.plates.join(', ')}</td>
                       </tr>
                     ))}
                     {idleVehicles.map((v) => (
                       <tr key={v.id} className="border-b border-border/60 text-muted-foreground last:border-b-0" title="Bu dökümde işlemi yok">
                         <td className="py-1.5 pr-2 font-semibold text-foreground">{idleName(v)}</td>
+                        <td className="px-2 py-1.5 whitespace-nowrap">{carLabel(v) || '–'}</td>
                         <td className="py-1.5 pl-2 text-right font-mono whitespace-nowrap">{formatPlate(v.plate_number)}</td>
                       </tr>
                     ))}
