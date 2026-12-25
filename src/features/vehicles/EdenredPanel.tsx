@@ -12,7 +12,8 @@ import { printRows } from '@/lib/exportData'
 import { useAppSetting, useSaveAppSetting } from '@/features/appSettings/hooks'
 import { useConfirmDialog } from '@/hooks/useConfirmDialog'
 import { readWorkbookMatrices } from '@/features/stock/owedListImport'
-import { useUpdateVehicle, useVehicles } from '@/features/vehicles/hooks'
+import { useDeleteVehicle, useUpdateVehicle, useVehicles } from '@/features/vehicles/hooks'
+import { VehicleDialog } from '@/features/vehicles/VehicleDialog'
 import { createVehicle, vehicleUserName, type VehicleWithRelations } from '@/features/vehicles/api'
 import { fetchPersonnelDocuments } from '@/features/personnel/api'
 import { getDocumentUrl, isPdfPath, openDocument } from '@/lib/documentAttachments'
@@ -57,6 +58,7 @@ interface PersonGroup {
 export function EdenredPanel() {
   const qc = useQueryClient()
   const { confirm, dialog } = useConfirmDialog()
+  const deleteVehicleMutation = useDeleteVehicle()
   // İsme, plakaya ve işlem tarihine göre filtre (kullanıcı isteği, 2026-12-01)
   const [fName, setFName] = React.useState('')
   const [fPlate, setFPlate] = React.useState('')
@@ -394,6 +396,7 @@ export function EdenredPanel() {
                   car: vs.map((v) => v?.brand_model?.trim()).filter(Boolean).join(', '),
                   year: vs.map((v) => v?.year).filter(Boolean).join(', '),
                   plate: g.plates.join(', '),
+                  vehicle: vs.find(Boolean),
                   idle: false,
                 }
               }),
@@ -404,6 +407,7 @@ export function EdenredPanel() {
                 car: v.brand_model?.trim() ?? '',
                 year: v.year ? String(v.year) : '',
                 plate: formatPlate(v.plate_number),
+                vehicle: v as VehicleWithRelations | undefined,
                 idle: true,
               })),
             ]
@@ -424,7 +428,8 @@ export function EdenredPanel() {
                       <th className="px-2 py-1.5 text-left font-semibold">Firma</th>
                       <th className="px-2 py-1.5 text-left font-semibold">Araç</th>
                       <th className="px-2 py-1.5 text-center font-semibold">Model Yılı</th>
-                      <th className="py-1.5 pl-2 text-right font-semibold">Plaka</th>
+                      <th className="px-2 py-1.5 text-right font-semibold">Plaka</th>
+                      <th className="w-20 py-1.5 pl-2 text-right font-semibold">İşlem</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -438,7 +443,38 @@ export function EdenredPanel() {
                         <td className="px-2 py-1.5">{r.firm || '–'}</td>
                         <td className="px-2 py-1.5">{r.car || '–'}</td>
                         <td className="px-2 py-1.5 text-center tabular-nums">{r.year || '–'}</td>
-                        <td className="py-1.5 pl-2 text-right font-mono">{r.plate}</td>
+                        <td className="px-2 py-1.5 text-right font-mono">{r.plate}</td>
+                        {/* Satır satır düzenle / sil — aracın kaydı (kullanıcı isteği, 2026-12-25) */}
+                        <td className="py-0.5 pl-2 text-right">
+                          {r.vehicle ? (
+                            <div className="flex justify-end gap-0.5">
+                              <VehicleDialog
+                                vehicle={r.vehicle}
+                                trigger={
+                                  <Button variant="ghost" size="icon" className="size-7" title="Düzenle">
+                                    <Pencil className="size-3.5" />
+                                  </Button>
+                                }
+                              />
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="size-7 text-destructive hover:text-destructive"
+                                title="Sil"
+                                disabled={deleteVehicleMutation.isPending}
+                                onClick={async () => {
+                                  const v = r.vehicle!
+                                  if (await confirm(`${r.name} — ${formatPlate(v.plate_number)} aracı silinsin mi? (Edenred dökümündeki işlemler silinmez)`))
+                                    deleteVehicleMutation.mutate(v.id)
+                                }}
+                              >
+                                <Trash2 className="size-3.5" />
+                              </Button>
+                            </div>
+                          ) : (
+                            <span className="text-muted-foreground">–</span>
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
