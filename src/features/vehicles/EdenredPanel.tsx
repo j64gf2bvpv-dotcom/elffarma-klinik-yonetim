@@ -399,26 +399,20 @@ export function EdenredPanel() {
                   <thead>
                     <tr className="border-b text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
                       <th className="py-1.5 pr-2 text-left font-semibold">Personel</th>
-                      <th className="px-2 py-1.5 text-left font-semibold">Plaka</th>
-                      <th className="px-2 py-1.5 text-right font-semibold">İşlem</th>
-                      {hasAmount && <th className="py-1.5 pl-2 text-right font-semibold">Tutar</th>}
+                      <th className="py-1.5 pl-2 text-right font-semibold">Plaka</th>
                     </tr>
                   </thead>
                   <tbody>
                     {people.map((g) => (
                       <tr key={g.name} className="border-b border-border/60 last:border-b-0">
                         <td className="py-1.5 pr-2 font-semibold text-foreground">{g.name}</td>
-                        <td className="px-2 py-1.5 font-mono whitespace-nowrap text-foreground">{g.plates.join(', ')}</td>
-                        <td className="px-2 py-1.5 text-right tabular-nums">{g.rows.length}</td>
-                        {hasAmount && <td className="py-1.5 pl-2 text-right font-semibold whitespace-nowrap text-foreground tabular-nums">{money(g.total)}</td>}
+                        <td className="py-1.5 pl-2 text-right font-mono whitespace-nowrap text-foreground">{g.plates.join(', ')}</td>
                       </tr>
                     ))}
                     {idleVehicles.map((v) => (
                       <tr key={v.id} className="border-b border-border/60 text-muted-foreground last:border-b-0" title="Bu dökümde işlemi yok">
                         <td className="py-1.5 pr-2 font-semibold text-foreground">{idleName(v)}</td>
-                        <td className="px-2 py-1.5 font-mono whitespace-nowrap">{formatPlate(v.plate_number)}</td>
-                        <td className="px-2 py-1.5 text-right italic">yok</td>
-                        {hasAmount && <td className="py-1.5 pl-2 text-right">–</td>}
+                        <td className="py-1.5 pl-2 text-right font-mono whitespace-nowrap">{formatPlate(v.plate_number)}</td>
                       </tr>
                     ))}
                   </tbody>

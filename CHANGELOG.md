@@ -3,6 +3,10 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.568] - 2026-12-25
+
+- Edenred Personel tablosundan İşlem ve Tutar sütunları çıkarıldı; sadece Personel ve Plaka.
+
 ## [2.17.567] - 2026-12-25
 
 - Edenred Personel tablosunda isimler daha koyu yazılıyor.
