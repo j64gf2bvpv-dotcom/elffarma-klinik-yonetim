@@ -102,6 +102,7 @@ function parseLocationInput(text: string): DetectedLocation | null | 'invalid' {
 /** Doktor olmayan rehber numaraları bu etiketle Cari Kart listesinden ayrılır (kullanıcı isteği, 2026-11-13:
  *  "cari kartta doktor olanlar kalsın, diğer numaraları ayrı bir bölüme taşı"). Silinmez, tek tıkla geri alınır. */
 const OTHER_TAG = 'diğer numara'
+const ROW_STEP = 100
 
 export function CustomersPage() {
   const [search, setSearch] = React.useState('')
@@ -239,6 +240,23 @@ export function CustomersPage() {
       .sort((a, b) => (phoneKey(a.phone) ?? '').localeCompare(phoneKey(b.phone) ?? '') || nameKey(a.full_name).localeCompare(nameKey(b.full_name), 'tr'))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [customers, onlyDuplicates, duplicateKeys])
+  // Liste parça parça çizilir (kullanıcı raporu, 2026-12-25: "cari karta tıklamak zor oluyor, tıkanıyor, geç
+  // geçiyor") — 3.000+ doktorun hepsi düğmeleriyle birlikte aynı anda çiziliyor, her tıklamada hepsi yeniden
+  // çiziliyordu. İlk 100 satır gösterilir, aşağı kaydırdıkça 100'er eklenir; arama/filtre değişince başa döner.
+  const [rowLimit, setRowLimit] = React.useState(ROW_STEP)
+  React.useEffect(() => setRowLimit(ROW_STEP), [search, invoiceFilter, provinceFilter, tagFilter, sortBy, showOthers, onlyDuplicates])
+  const visibleCustomers = React.useMemo(() => shownCustomers.slice(0, rowLimit), [shownCustomers, rowLimit])
+  const moreRef = React.useRef<HTMLDivElement>(null)
+  const hasMore = shownCustomers.length > rowLimit
+  React.useEffect(() => {
+    const el = moreRef.current
+    if (!el || !hasMore) return
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) setRowLimit((n) => n + ROW_STEP)
+    }, { rootMargin: '600px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [hasMore, rowLimit])
   const [wordImportOpen, setWordImportOpen] = React.useState(false)
   // Haftalık rapordan Cari Kart'a eklenen doktorlarda ekleyen temsilci gösterilir
   const { data: salesReps = [] } = useSalesReps()
@@ -425,7 +443,7 @@ export function CustomersPage() {
                   </TableCell>
                 </TableRow>
               )}
-              {shownCustomers.map((customer) => {
+              {visibleCustomers.map((customer) => {
                 const dup = duplicateInfo(customer)
                 return (
                 <TableRow
@@ -619,6 +637,13 @@ export function CustomersPage() {
               })}
             </TableBody>
           </Table>
+          {hasMore && (
+            <div ref={moreRef} className="flex justify-center py-3">
+              <Button variant="ghost" size="sm" onClick={() => setRowLimit((n) => n + ROW_STEP)}>
+                Daha fazla göster ({shownCustomers.length - rowLimit} doktor daha)
+              </Button>
+            </div>
+          )}
         </CardContent>
       </Card>
 

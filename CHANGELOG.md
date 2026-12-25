@@ -3,6 +3,10 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.564] - 2026-12-25
+
+- Cari Kart listesi hızlandı: 3.000+ doktor aynı anda çizilmiyor; ilk 100 gösteriliyor, aşağı kaydırdıkça devamı geliyor. Tıklamalar ve sayfa açılışı takılmıyor.
+
 ## [2.17.563] - 2026-12-25
 
 - Kargo kaydı silinince durumu "Gönderildi" olsa bile ürün stoğa ve günlük sayıma geri yükleniyor, carideki satış ve tahsilat kalkıyor.
