@@ -416,11 +416,11 @@ export function EdenredPanel() {
                 label="Personel ve Araçlar"
                 value={`${rows.length} personel · ${firmCount} firma · ${carCount} araç`}
                 bare
-                className="sm:col-span-2"
+                className="col-span-full"
               >
-                <table className="w-full border-collapse text-xs [&_td]:whitespace-nowrap [&_td:not(:first-child)]:border-l [&_td:not(:first-child)]:border-border/60 [&_th:not(:first-child)]:border-l [&_th:not(:first-child)]:border-border/60">
+                <table className="w-full border-collapse text-sm [&_td]:whitespace-nowrap [&_td:not(:first-child)]:border-l [&_td:not(:first-child)]:border-border/60 [&_th:not(:first-child)]:border-l [&_th:not(:first-child)]:border-border/60">
                   <thead>
-                    <tr className="border-b text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+                    <tr className="border-b text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
                       <th className="py-1.5 pr-2 text-left font-semibold">Personel</th>
                       <th className="px-2 py-1.5 text-left font-semibold">Firma</th>
                       <th className="px-2 py-1.5 text-left font-semibold">Araç</th>
