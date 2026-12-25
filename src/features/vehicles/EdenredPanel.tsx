@@ -34,9 +34,6 @@ import {
 import type { EdenredStatement, Personnel } from '@/types/database'
 import { cn, getErrorMessage } from '@/lib/utils'
 
-/** Araç model ve yılı — "Renault Megane 2025" (kullanıcı isteği, 2026-12-25) */
-const carLabel = (v: { brand_model?: string | null; year?: number | null } | null | undefined) =>
-  v ? [v.brand_model?.trim(), v.year].filter(Boolean).join(' ') : ''
 /** Firma adı — Araçlar'daki kiralama firması, " — açıklama" kısmı atılır */
 const firmLabel = (f: string | null | undefined) => (f?.trim() ? f.trim().toLocaleUpperCase('tr-TR').replace(/ — .*$/, '') : '')
 const money = (n: number) => n.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₺'
@@ -394,7 +391,8 @@ export function EdenredPanel() {
                   key: g.name,
                   name: g.name,
                   firm: [...new Set(vs.map((v) => firmLabel(v?.vendor_company)).filter(Boolean))].join(', '),
-                  car: vs.map((v) => carLabel(v)).filter(Boolean).join(', '),
+                  car: vs.map((v) => v?.brand_model?.trim()).filter(Boolean).join(', '),
+                  year: vs.map((v) => v?.year).filter(Boolean).join(', '),
                   plate: g.plates.join(', '),
                   idle: false,
                 }
@@ -403,7 +401,8 @@ export function EdenredPanel() {
                 key: v.id,
                 name: idleName(v),
                 firm: firmLabel(v.vendor_company),
-                car: carLabel(v),
+                car: v.brand_model?.trim() ?? '',
+                year: v.year ? String(v.year) : '',
                 plate: formatPlate(v.plate_number),
                 idle: true,
               })),
@@ -424,6 +423,7 @@ export function EdenredPanel() {
                       <th className="py-1.5 pr-2 text-left font-semibold">Personel</th>
                       <th className="px-2 py-1.5 text-left font-semibold">Firma</th>
                       <th className="px-2 py-1.5 text-left font-semibold">Araç</th>
+                      <th className="px-2 py-1.5 text-center font-semibold">Yıl</th>
                       <th className="py-1.5 pl-2 text-right font-semibold">Plaka</th>
                     </tr>
                   </thead>
@@ -437,6 +437,7 @@ export function EdenredPanel() {
                         <td className="py-1.5 pr-2">{r.name}</td>
                         <td className="px-2 py-1.5">{r.firm || '–'}</td>
                         <td className="px-2 py-1.5">{r.car || '–'}</td>
+                        <td className="px-2 py-1.5 text-center tabular-nums">{r.year || '–'}</td>
                         <td className="py-1.5 pl-2 text-right font-mono">{r.plate}</td>
                       </tr>
                     ))}
