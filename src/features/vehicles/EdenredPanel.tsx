@@ -429,11 +429,11 @@ export function EdenredPanel() {
                     {rows.map((r) => (
                       <tr
                         key={r.key}
-                        className={cn('border-b border-border/60 last:border-b-0', r.idle ? 'text-muted-foreground' : 'text-foreground')}
+                        className="border-b border-border/60 font-semibold text-foreground last:border-b-0"
                         title={r.idle ? 'Bu dökümde işlemi yok' : undefined}
                       >
-                        <td className="py-1.5 pr-2 font-semibold text-foreground">{r.name}</td>
-                        <td className="px-2 py-1.5 font-semibold">{r.firm || '–'}</td>
+                        <td className="py-1.5 pr-2">{r.name}</td>
+                        <td className="px-2 py-1.5">{r.firm || '–'}</td>
                         <td className="px-2 py-1.5">{r.car || '–'}</td>
                         <td className="py-1.5 pl-2 text-right font-mono">{r.plate}</td>
                       </tr>

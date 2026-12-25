@@ -3,6 +3,10 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.572] - 2026-12-25
+
+- Personel ve Araçlar tablosunda firma, araç ve plaka da koyu yazılıyor.
+
 ## [2.17.571] - 2026-12-25
 
 - Edenred özetinde Personel ve Firma kartları tek tabloda birleşti: Personel · Firma · Araç · Plaka.
