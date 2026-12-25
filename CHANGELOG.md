@@ -3,6 +3,10 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.563] - 2026-12-25
+
+- Kargo kaydı silinince durumu "Gönderildi" olsa bile ürün stoğa ve günlük sayıma geri yükleniyor, carideki satış ve tahsilat kalkıyor.
+
 ## [2.17.562] - 2026-12-25
 
 - Kargoya girilen ürün gönderim günündeki günlük sayımdan otomatik düşülüyor, sayım satırının notuna "Dr. X — n adet kargo" yazılıyor. Kargo silinince/değişince adet sayıma geri ekleniyor, not satırı kalkıyor.

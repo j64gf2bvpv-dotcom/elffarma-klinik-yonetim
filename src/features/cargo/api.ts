@@ -335,13 +335,13 @@ export async function revertCargoShipped(shipment: CargoShipment, status: CargoS
 }
 
 /**
- * Henüz gönderilmemiş bir kargo silinince (iptal) ürün stoğa geri eklenir ve carideki satış kaldırılır.
- * Gönderilmiş bir kargonun kaydını silmek sadece listeyi temizler — ürün gerçekten gitti, satış ve stok
- * yerinde kalır. Düzenlemede ürün kargodan çıkarılınca returnStock: true ile her durumda geri alınır.
+ * Kargo silinince (durumu ne olursa olsun — kullanıcı isteği, 2026-12-25: "sil dediğimde stoğa ve günlük sayıma geri
+ * yüklensin") ürün stoğa ve o günkü sayıma geri eklenir, carideki satış ve tahsilat kaldırılır. Önceden
+ * "Gönderildi" durumundaki kayıtlar silinince stok yerinde kalıyordu; kullanıcı bunu hata olarak gördü.
  */
 export async function deleteCargoShipment(
   shipment: CargoShipment,
-  { returnStock = shipment.status !== 'gonderildi' }: { returnStock?: boolean } = {},
+  { returnStock = true }: { returnStock?: boolean } = {},
 ): Promise<void> {
   if (returnStock) await unbookItem(shipment)
   if (shipment.reminder_id) {
