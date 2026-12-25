@@ -423,7 +423,7 @@ export function EdenredPanel() {
                       <th className="py-1.5 pr-2 text-left font-semibold">Personel</th>
                       <th className="px-2 py-1.5 text-left font-semibold">Firma</th>
                       <th className="px-2 py-1.5 text-left font-semibold">Araç</th>
-                      <th className="px-2 py-1.5 text-center font-semibold">Yıl</th>
+                      <th className="px-2 py-1.5 text-center font-semibold">Model Yılı</th>
                       <th className="py-1.5 pl-2 text-right font-semibold">Plaka</th>
                     </tr>
                   </thead>
