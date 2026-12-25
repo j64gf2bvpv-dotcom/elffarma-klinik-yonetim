@@ -393,9 +393,9 @@ export function CongressGivenProductsPanel() {
           </div>
 
           <Card className="overflow-hidden py-0 shadow-md">
-            {/* Listenin kendi dikey kaydırma çubuğu, başlık üstte sabit (kullanıcı isteği, 2026-11-27: "listede kaydırma çubuğu yok").
-                Her hoca kendi şeridiyle bir blok (kullanıcı isteği, 2026-11-27: "daha güzel, kaliteli olmalı") */}
-            <div className="max-h-[calc(100vh-16rem)] min-h-64 overflow-y-auto">
+            {/* Her hoca kendi şeridiyle bir blok (kullanıcı isteği, 2026-11-27: "daha güzel, kaliteli olmalı") */}
+            {/* Tek kaydırma çubuğu: tablo kendi içinde kaymaz, sayfayla birlikte iner (kullanıcı isteği, 2026-12-25) */}
+            <div>
               <table className={cn('w-full table-fixed border-separate border-spacing-0', PREMIUM_GRID)}>
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">

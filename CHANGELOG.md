@@ -3,6 +3,10 @@
 Bu dosya, Elffarma Paket Programı'nda sürüm bazında yapılan değişiklikleri listeler.
 Sürümleme [Semantic Versioning](https://semver.org/lang/tr/) mantığına göre yapılır (v1.0.0, v1.1.0, v2.0.0 ...).
 
+## [2.17.565] - 2026-12-25
+
+- Hocalara Verilen: tablonun ayrı kaydırma çubuğu kaldırıldı, liste sayfayla birlikte tek çubukla kayıyor.
+
 ## [2.17.564] - 2026-12-25
 
 - Cari Kart listesi hızlandı: 3.000+ doktor aynı anda çizilmiyor; ilk 100 gösteriliyor, aşağı kaydırdıkça devamı geliyor. Tıklamalar ve sayfa açılışı takılmıyor.
