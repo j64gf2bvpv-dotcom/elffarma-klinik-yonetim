@@ -407,7 +407,7 @@ export function EdenredPanel() {
                   <tbody>
                     {people.map((g) => (
                       <tr key={g.name} className="border-b border-border/60 last:border-b-0">
-                        <td className="py-1.5 pr-2 font-medium text-foreground">{g.name}</td>
+                        <td className="py-1.5 pr-2 font-semibold text-foreground">{g.name}</td>
                         <td className="px-2 py-1.5 font-mono whitespace-nowrap text-foreground">{g.plates.join(', ')}</td>
                         <td className="px-2 py-1.5 text-right tabular-nums">{g.rows.length}</td>
                         {hasAmount && <td className="py-1.5 pl-2 text-right font-semibold whitespace-nowrap text-foreground tabular-nums">{money(g.total)}</td>}
@@ -415,7 +415,7 @@ export function EdenredPanel() {
                     ))}
                     {idleVehicles.map((v) => (
                       <tr key={v.id} className="border-b border-border/60 text-muted-foreground last:border-b-0" title="Bu dökümde işlemi yok">
-                        <td className="py-1.5 pr-2">{idleName(v)}</td>
+                        <td className="py-1.5 pr-2 font-semibold text-foreground">{idleName(v)}</td>
                         <td className="px-2 py-1.5 font-mono whitespace-nowrap">{formatPlate(v.plate_number)}</td>
                         <td className="px-2 py-1.5 text-right italic">yok</td>
                         {hasAmount && <td className="py-1.5 pl-2 text-right">–</td>}
