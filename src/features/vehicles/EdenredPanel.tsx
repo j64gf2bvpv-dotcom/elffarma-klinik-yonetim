@@ -398,7 +398,7 @@ export function EdenredPanel() {
             const people = groups.filter((g) => !(g.plates.length === 1 && g.name === g.plates[0]))
             return (
               <Summary icon={Users} label="Personel" value={String(people.length + idleVehicles.length)} bare>
-                <table className="w-full border-collapse text-xs">
+                <table className="w-full border-collapse text-xs [&_td:not(:first-child)]:border-l [&_td:not(:first-child)]:border-border/60 [&_th:not(:first-child)]:border-l [&_th:not(:first-child)]:border-border/60">
                   <thead>
                     <tr className="border-b text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
                       <th className="py-1.5 pr-2 text-left font-semibold">Personel</th>
