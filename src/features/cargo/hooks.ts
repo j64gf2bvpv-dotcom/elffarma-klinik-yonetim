@@ -25,6 +25,8 @@ function invalidateCargo(queryClient: ReturnType<typeof useQueryClient>) {
   queryClient.invalidateQueries({ queryKey: ['stock_movements'] })
   queryClient.invalidateQueries({ queryKey: ['sales'] })
   queryClient.invalidateQueries({ queryKey: ['payments'] })
+  // Kargo o günkü sayımı da değiştiriyor (adet + not)
+  queryClient.invalidateQueries({ queryKey: ['stock_count_items'] })
 }
 
 export function useCreateCargoShipment() {

@@ -340,7 +340,7 @@ function commonInput(fields: CargoFields): Omit<CargoShipmentInput, 'product_id'
 function useInvalidateCargo() {
   const queryClient = useQueryClient()
   return () => {
-    for (const key of ['cargo_shipments', 'reminders', 'products', 'stock_movements', 'sales', 'customers', 'payments']) {
+    for (const key of ['cargo_shipments', 'reminders', 'products', 'stock_movements', 'sales', 'customers', 'payments', 'stock_count_items']) {
       queryClient.invalidateQueries({ queryKey: [key] })
     }
   }

@@ -7,6 +7,7 @@ import { updateCustomerFields } from '@/features/customers/api'
 import { createPayment, deletePayment } from '@/features/payments/api'
 import { ensureVisitCustomer } from '@/features/doctorVisits/linkCustomer'
 import type { CargoShipment, CargoStatus, Sale } from '@/types/database'
+import { applyCargoToCount, revertCargoFromCount } from './countLink'
 
 export interface CargoShipmentInput {
   customer_id?: string | null
@@ -70,6 +71,21 @@ async function syncCustomerDue(customerId: string | null | undefined, due: strin
  */
 async function bookItem(input: CargoShipmentInput & { customer_id: string | null }): Promise<string | null> {
   if (!input.product_id || input.quantity <= 0) return null
+  const saleId = await bookItemStock(input)
+  // O günkü sayımdan da düşülür, notuna doktor yazılır (bkz. countLink.ts)
+  await applyCargoToCount(countRef(input)).catch(() => {})
+  return saleId
+}
+
+const countRef = (x: { product_id?: string | null; quantity: number; ship_date?: string | null; recipient_name: string }) => ({
+  productId: x.product_id,
+  qty: x.quantity,
+  date: x.ship_date || todayIso(),
+  name: x.recipient_name,
+})
+
+async function bookItemStock(input: CargoShipmentInput & { customer_id: string | null }): Promise<string | null> {
+  if (!input.product_id) return null
   if (input.customer_id) {
     const sale = await createSale({
       type: 'sale',
@@ -99,6 +115,8 @@ async function bookItem(input: CargoShipmentInput & { customer_id: string | null
 async function unbookItem(sh: CargoShipment): Promise<void> {
   // İptal edilen kalemin tahsilatı da kalkar
   if (sh.payment_id) await deletePayment(sh.payment_id).catch(() => {})
+  // Sayımdan düşülen adet geri eklenir, nottaki doktor satırı silinir
+  await revertCargoFromCount(countRef(sh)).catch(() => {})
   if (sh.sale_id) {
     await deleteSale(sh.sale_id)
     return
@@ -215,6 +233,11 @@ export async function updateCargoItem(sh: CargoShipment, input: CargoShipmentInp
       )
       saleId = sale.id
     }
+  }
+  // Aynı ürün kaldıysa adet/tarih/isim değişince sayımdaki kargo satırı da yenilenir
+  const relinked = productChanged || (customerChanged && sh.sale_id)
+  if (!relinked && (input.quantity !== sh.quantity || (input.ship_date || null) !== (sh.ship_date || null) || input.recipient_name !== sh.recipient_name)) {
+    if (await revertCargoFromCount(countRef(sh)).catch(() => false)) await applyCargoToCount(countRef(input)).catch(() => {})
   }
   if (saleId && !productChanged && (input.sales_rep_id ?? null) !== (sh.sales_rep_id ?? null)) {
     await offlineUpdate('sales', saleId, { sales_rep_id: input.sales_rep_id ?? null }, 'Kargo satış temsilcisi')
