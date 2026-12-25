@@ -376,7 +376,9 @@ export function EdenredPanel() {
         </Card>
       )}
 
-      {statements.length > 0 && (
+      {/* Dökümler silinse de Personel ve Araçlar tablosu kalır — araç kayıtlarından gelir (kullanıcı isteği, 2026-12-25:
+          "sil yaptığımda sadece raporlar silinmeli, personel, araç, plaka, firma silinmesin") */}
+      {(statements.length > 0 || vehicles.length > 0) && (
         <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {/* Kartlarda kim hangi plakayı kullanıyor, hangi firmadan kaç araç (kullanıcı isteği, 2026-12-01) */}
           {/* Personel kartı tablo düzeninde, kayıtsız araçlar (kişisi tanımlı olmayan plakalar) gösterilmez
