@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
-import { Archive, CheckCircle2, FileSpreadsheet, FileText, Car, IdCard, Pencil, Phone, Trash2, Upload, Printer, Users, Wallet, X, XCircle } from 'lucide-react'
+import { Archive, CheckCircle2, FileSpreadsheet, FileText, IdCard, Pencil, Phone, Trash2, Upload, Printer, Users, Wallet, X, XCircle } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
@@ -37,6 +37,8 @@ import { cn, getErrorMessage } from '@/lib/utils'
 /** Araç model ve yılı — "Renault Megane 2025" (kullanıcı isteği, 2026-12-25) */
 const carLabel = (v: { brand_model?: string | null; year?: number | null } | null | undefined) =>
   v ? [v.brand_model?.trim(), v.year].filter(Boolean).join(' ') : ''
+/** Firma adı — Araçlar'daki kiralama firması, " — açıklama" kısmı atılır */
+const firmLabel = (f: string | null | undefined) => (f?.trim() ? f.trim().toLocaleUpperCase('tr-TR').replace(/ — .*$/, '') : '')
 const money = (n: number) => n.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₺'
 const plateKey = (p: unknown) => String(p ?? '').replace(/\s+/g, '').toLocaleUpperCase('tr-TR')
 
@@ -261,21 +263,6 @@ export function EdenredPanel() {
     })
     return { globalConstant: constantSet, wideCols: wide }
   }, [groups, headers])
-  const firmStats = React.useMemo(() => {
-    const m = new Map<string, string[]>()
-    for (const g of groups)
-      for (const p of g.plates) {
-        const v = plateUser.info(p)?.vehicle.vendor_company?.trim()
-        const firm = v ? v.toLocaleUpperCase('tr-TR').replace(/ — .*$/, '') : 'Araç kaydı yok'
-        m.set(firm, [...(m.get(firm) ?? []), p])
-      }
-    // Araçlar'daki, bu dökümde işlemi olmayan araçlar da sayılır (ör. Hikmet 34 KTM 870, Atınç 06 FLB 199 — 2026-12-01)
-    for (const v of idleVehicles) {
-      const firm = v.vendor_company?.trim() ? v.vendor_company.trim().toLocaleUpperCase('tr-TR').replace(/ — .*$/, '') : 'Firma girilmemiş'
-      m.set(firm, [...(m.get(firm) ?? []), formatPlate(v.plate_number)])
-    }
-    return [...m.entries()].map(([firm, plates]) => ({ firm, plates })).sort((a, b) => (a.firm === 'Araç kaydı yok' ? 1 : b.firm === 'Araç kaydı yok' ? -1 : a.firm.localeCompare(b.firm, 'tr')))
-  }, [groups, plateUser, idleVehicles])
   const hasAmount = statements.some((s) => detectColumns(s.headers).amount >= 0)
   const grandTotal = groups.reduce((a, g) => a + g.total, 0)
   const dayLabel = format(new Date(), 'dd.MM.yyyy')
@@ -395,32 +382,60 @@ export function EdenredPanel() {
           {/* Personel kartı tablo düzeninde, kayıtsız araçlar (kişisi tanımlı olmayan plakalar) gösterilmez
               (kullanıcı isteği, 2026-12-25: "daha anlaşılır, profesyonel, tablo gibi olsun; kayıtsız araçları sil") */}
           {(() => {
+            // Personel + Firma kartları tek tabloda (kullanıcı isteği, 2026-12-25: "bu ikisi birleşik olsun, araç firmalarını
+            // araç kısmının başına koy") — Personel · Firma · Araç · Plaka
             const people = groups.filter((g) => !(g.plates.length === 1 && g.name === g.plates[0]))
+            const rows = [
+              ...people.map((g) => {
+                const vs = g.plates.map((p) => plateUser.info(p)?.vehicle)
+                return {
+                  key: g.name,
+                  name: g.name,
+                  firm: [...new Set(vs.map((v) => firmLabel(v?.vendor_company)).filter(Boolean))].join(', '),
+                  car: vs.map((v) => carLabel(v)).filter(Boolean).join(', '),
+                  plate: g.plates.join(', '),
+                  idle: false,
+                }
+              }),
+              ...idleVehicles.map((v) => ({
+                key: v.id,
+                name: idleName(v),
+                firm: firmLabel(v.vendor_company),
+                car: carLabel(v),
+                plate: formatPlate(v.plate_number),
+                idle: true,
+              })),
+            ]
+            const firmCount = new Set(rows.flatMap((r) => r.firm.split(', ')).filter(Boolean)).size
+            const carCount = rows.reduce((a, r) => a + r.plate.split(', ').filter(Boolean).length, 0)
             return (
-              <Summary icon={Users} label="Personel" value={String(people.length + idleVehicles.length)} bare>
-                <table className="w-full border-collapse text-xs [&_td:not(:first-child)]:border-l [&_td:not(:first-child)]:border-border/60 [&_th:not(:first-child)]:border-l [&_th:not(:first-child)]:border-border/60">
+              <Summary
+                icon={Users}
+                label="Personel ve Araçlar"
+                value={`${rows.length} personel · ${firmCount} firma · ${carCount} araç`}
+                bare
+                className="sm:col-span-2"
+              >
+                <table className="w-full border-collapse text-xs [&_td]:whitespace-nowrap [&_td:not(:first-child)]:border-l [&_td:not(:first-child)]:border-border/60 [&_th:not(:first-child)]:border-l [&_th:not(:first-child)]:border-border/60">
                   <thead>
                     <tr className="border-b text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
                       <th className="py-1.5 pr-2 text-left font-semibold">Personel</th>
+                      <th className="px-2 py-1.5 text-left font-semibold">Firma</th>
                       <th className="px-2 py-1.5 text-left font-semibold">Araç</th>
                       <th className="py-1.5 pl-2 text-right font-semibold">Plaka</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {people.map((g) => (
-                      <tr key={g.name} className="border-b border-border/60 last:border-b-0">
-                        <td className="py-1.5 pr-2 font-semibold text-foreground">{g.name}</td>
-                        <td className="px-2 py-1.5 whitespace-nowrap text-foreground">
-                          {g.plates.map((p) => carLabel(plateUser.info(p)?.vehicle)).filter(Boolean).join(', ') || '–'}
-                        </td>
-                        <td className="py-1.5 pl-2 text-right font-mono whitespace-nowrap text-foreground">{g.plates.join(', ')}</td>
-                      </tr>
-                    ))}
-                    {idleVehicles.map((v) => (
-                      <tr key={v.id} className="border-b border-border/60 text-muted-foreground last:border-b-0" title="Bu dökümde işlemi yok">
-                        <td className="py-1.5 pr-2 font-semibold text-foreground">{idleName(v)}</td>
-                        <td className="px-2 py-1.5 whitespace-nowrap">{carLabel(v) || '–'}</td>
-                        <td className="py-1.5 pl-2 text-right font-mono whitespace-nowrap">{formatPlate(v.plate_number)}</td>
+                    {rows.map((r) => (
+                      <tr
+                        key={r.key}
+                        className={cn('border-b border-border/60 last:border-b-0', r.idle ? 'text-muted-foreground' : 'text-foreground')}
+                        title={r.idle ? 'Bu dökümde işlemi yok' : undefined}
+                      >
+                        <td className="py-1.5 pr-2 font-semibold text-foreground">{r.name}</td>
+                        <td className="px-2 py-1.5 font-semibold">{r.firm || '–'}</td>
+                        <td className="px-2 py-1.5">{r.car || '–'}</td>
+                        <td className="py-1.5 pl-2 text-right font-mono">{r.plate}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -428,17 +443,6 @@ export function EdenredPanel() {
               </Summary>
             )
           })()}
-          <Summary icon={Car} label="Firma" value={`${firmStats.filter((f) => f.firm !== 'Araç kaydı yok').length} firma · ${firmStats.reduce((a, f) => a + f.plates.length, 0)} araç`}>
-            {firmStats.map((f) => (
-              <li key={f.firm}>
-                <div className="flex items-baseline justify-between gap-2">
-                  <b className="truncate text-foreground">{f.firm}</b>
-                  <span className="shrink-0">{f.plates.length} araç</span>
-                </div>
-                <div className="font-mono">{f.plates.join(', ')}</div>
-              </li>
-            ))}
-          </Summary>
           {hasAmount && (
             <Summary icon={Wallet} label="Toplam tutar" value={money(grandTotal)}>
               {groups.map((g) => (
@@ -702,9 +706,9 @@ function FileChip({ st, onDelete, latest }: { st: EdenredStatement; onDelete: (s
   )
 }
 
-function Summary({ icon: Icon, label, value, children, bare }: { icon: React.ElementType; label: string; value: string; children?: React.ReactNode; bare?: boolean }) {
+function Summary({ icon: Icon, label, value, children, bare, className }: { icon: React.ElementType; label: string; value: string; children?: React.ReactNode; bare?: boolean; className?: string }) {
   return (
-    <Card className="gap-2 p-4">
+    <Card className={cn('gap-2 p-4', className)}>
       <div className="flex items-center gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
           <Icon className="size-5" />
