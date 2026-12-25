@@ -389,22 +389,43 @@ export function EdenredPanel() {
       {statements.length > 0 && (
         <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {/* Kartlarda kim hangi plakayı kullanıyor, hangi firmadan kaç araç (kullanıcı isteği, 2026-12-01) */}
-          <Summary icon={Users} label="Personel" value={String(groups.length + idleVehicles.length)}>
-            {groups.map((g) => (
-              <li key={g.name} className="flex items-baseline justify-between gap-2">
-                <span className="min-w-0">{g.plates.length === 1 && g.name === g.plates[0] ? 'Kayıtsız araç' : g.name}</span>
-                <span className="shrink-0 font-mono text-foreground">{g.plates.join(', ')}</span>
-              </li>
-            ))}
-            {idleVehicles.map((v) => (
-              <li key={v.id} className="flex items-baseline justify-between gap-2" title="Bu dökümde işlemi yok">
-                <span className="min-w-0">
-                  {idleName(v)} <span className="italic">(işlem yok)</span>
-                </span>
-                <span className="shrink-0 font-mono text-foreground">{formatPlate(v.plate_number)}</span>
-              </li>
-            ))}
-          </Summary>
+          {/* Personel kartı tablo düzeninde, kayıtsız araçlar (kişisi tanımlı olmayan plakalar) gösterilmez
+              (kullanıcı isteği, 2026-12-25: "daha anlaşılır, profesyonel, tablo gibi olsun; kayıtsız araçları sil") */}
+          {(() => {
+            const people = groups.filter((g) => !(g.plates.length === 1 && g.name === g.plates[0]))
+            return (
+              <Summary icon={Users} label="Personel" value={String(people.length + idleVehicles.length)} bare>
+                <table className="w-full border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+                      <th className="py-1.5 pr-2 text-left font-semibold">Personel</th>
+                      <th className="px-2 py-1.5 text-left font-semibold">Plaka</th>
+                      <th className="px-2 py-1.5 text-right font-semibold">İşlem</th>
+                      {hasAmount && <th className="py-1.5 pl-2 text-right font-semibold">Tutar</th>}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {people.map((g) => (
+                      <tr key={g.name} className="border-b border-border/60 last:border-b-0">
+                        <td className="py-1.5 pr-2 font-medium text-foreground">{g.name}</td>
+                        <td className="px-2 py-1.5 font-mono whitespace-nowrap text-foreground">{g.plates.join(', ')}</td>
+                        <td className="px-2 py-1.5 text-right tabular-nums">{g.rows.length}</td>
+                        {hasAmount && <td className="py-1.5 pl-2 text-right font-semibold whitespace-nowrap text-foreground tabular-nums">{money(g.total)}</td>}
+                      </tr>
+                    ))}
+                    {idleVehicles.map((v) => (
+                      <tr key={v.id} className="border-b border-border/60 text-muted-foreground last:border-b-0" title="Bu dökümde işlemi yok">
+                        <td className="py-1.5 pr-2">{idleName(v)}</td>
+                        <td className="px-2 py-1.5 font-mono whitespace-nowrap">{formatPlate(v.plate_number)}</td>
+                        <td className="px-2 py-1.5 text-right italic">yok</td>
+                        {hasAmount && <td className="py-1.5 pl-2 text-right">–</td>}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </Summary>
+            )
+          })()}
           <Summary icon={Car} label="Firma" value={`${firmStats.filter((f) => f.firm !== 'Araç kaydı yok').length} firma · ${firmStats.reduce((a, f) => a + f.plates.length, 0)} araç`}>
             {firmStats.map((f) => (
               <li key={f.firm}>
@@ -679,7 +700,7 @@ function FileChip({ st, onDelete, latest }: { st: EdenredStatement; onDelete: (s
   )
 }
 
-function Summary({ icon: Icon, label, value, children }: { icon: React.ElementType; label: string; value: string; children?: React.ReactNode }) {
+function Summary({ icon: Icon, label, value, children, bare }: { icon: React.ElementType; label: string; value: string; children?: React.ReactNode; bare?: boolean }) {
   return (
     <Card className="gap-2 p-4">
       <div className="flex items-center gap-3">
@@ -691,7 +712,7 @@ function Summary({ icon: Icon, label, value, children }: { icon: React.ElementTy
           <p className="text-lg font-semibold tabular-nums">{value}</p>
         </div>
       </div>
-      {children && <ul className="space-y-1 border-t pt-2 text-xs text-muted-foreground">{children}</ul>}
+      {children && (bare ? <div className="border-t pt-1">{children}</div> : <ul className="space-y-1 border-t pt-2 text-xs text-muted-foreground">{children}</ul>)}
     </Card>
   )
 }
